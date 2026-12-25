@@ -74,7 +74,7 @@ def start(**ini):
     conf = dict(Key='vk98sc06E', AutoStart='0', Lang='ko'); conf.update(ini)
     open(os.path.join(D, 'settings.ini'), 'w', encoding='utf-16').write('[General]\n' + ''.join('%s=%s\n' % kv for kv in conf.items()))
     if os.path.exists(LOG): os.remove(LOG)
-    pr = subprocess.Popen([exe, '/include', INC, script, D, '/background'], env=dict(os.environ, QI_TEST_OUT=LOG))
+    pr = subprocess.Popen([exe, '/ErrorStdOut=UTF-8', '/include', INC, script, D, '/background'], env=dict(os.environ, QI_TEST_OUT=LOG))
     time.sleep(1.6)
     return pr.poll() is None
 
@@ -142,7 +142,7 @@ has = lambda g, s: any(x == s for x in g)
 errors = lambda g: [x for x in g if x.startswith('ERROR')]
 TAPC = 'Send|{SC076}'
 
-sink = subprocess.Popen([exe, SINK]); time.sleep(1.2)
+sink = subprocess.Popen([exe, '/ErrorStdOut=UTF-8', SINK]); time.sleep(1.2)
 try:
     ok = start(); res.append(ok); print('통과' if ok else '실패', '시험용으로 켜짐', flush=True)
     # --- 고른 키와 함께

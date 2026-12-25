@@ -103,7 +103,8 @@ procs = []
 
 
 def spawn(*a, env=None):
-    p = subprocess.Popen(list(a), env=env); procs.append(p); return p
+    a = list(a); a.insert(1, '/ErrorStdOut=UTF-8')      # 스크립트를 읽다가 나는 오류도 창으로 뜨지 않게
+    p = subprocess.Popen(a, env=env); procs.append(p); return p
 
 
 try:

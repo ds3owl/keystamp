@@ -62,7 +62,7 @@ def lv_select(lv, row):
 
 subprocess.run([sys.executable, '-X', 'utf8', os.path.join(HERE, '..', 'tests', 'mkdata.py'), data, lang], check=True)
 fg = u.GetForegroundWindow()
-pr = subprocess.Popen([exe, '/include', os.path.join(HERE, 'site_inc.ahk'), script, data, '/background'], env=dict(os.environ, QI_TEST_OUT=log))
+pr = subprocess.Popen([exe, '/ErrorStdOut=UTF-8', '/include', os.path.join(HERE, 'site_inc.ahk'), script, data, '/background'], env=dict(os.environ, QI_TEST_OUT=log))
 try:
     w = 0; lim = time.time() + 15
     while not w and time.time() < lim:

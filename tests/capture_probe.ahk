@@ -6,5 +6,19 @@
 Persistent
 P_Hook := InputHook("V L0")
 P_Hook.KeyOpt("{All}", "N")
-P_Hook.OnKeyDown := (hook, vk, sc) => (sc >= 0x6B && sc <= 0x6E || sc = 0x76) && FileAppend("Seen`n", A_Args[1], "UTF-8-RAW")
+P_Hook.OnKeyDown := (hook, vk, sc) => (sc >= 0x6B && sc <= 0x6E || sc = 0x76) && P_Seen()
+OnError (err, mode) => 1        ; 오류 창이 쓰는 사람의 화면에 뜨지 않게 한다
+
+; 시험이 이 파일을 읽는 순간과 겹쳐도 써지게 공유 모드로 열고, 그래도 안 되면 잠깐 뒤에 다시 한다
+P_Seen() {
+    loop 100 {
+        try {
+            f := FileOpen(A_Args[1], "a", "UTF-8-RAW")
+            f.Write("Seen`n")
+            f.Close()
+            return
+        }
+        Sleep 15
+    }
+}
 P_Hook.Start()

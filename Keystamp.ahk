@@ -32,6 +32,9 @@ for arg in A_Args {
     else
         DataDir := arg, Custom := true
 }
+Packaged := IsPackaged()    ; Microsoft Store 판(MSIX 꾸러미)인가. 그때는 자동 시작을 꾸러미의 시작 작업으로 한다
+if Packaged && StartedByWindows()
+    Background := true
 DirCreate DataDir
 IniPath := DataDir "\settings.ini"
 StartLink := (Custom ? DataDir : A_Startup) "\" AppId ".lnk"    ; 윈도우를 켤 때 자동으로 켜는 바로 가기
@@ -126,6 +129,8 @@ Texts := Map(
     "auto", ["윈도우를 켤 때 자동으로 켜기", "Start when Windows starts"],
     "autoOn", ["윈도우를 켤 때 자동으로 켜집니다.", "It will start when Windows starts."],
     "autoOff", ["윈도우를 켤 때 자동으로 켜지 않습니다.", "It will not start when Windows starts."],
+    "autoWin", ["윈도우 설정에서 꺼 두었습니다. 설정 > 앱 > 시작 앱에서 Keystamp를 켜 주세요.",
+        "It is turned off in Windows. Turn Keystamp on in Settings > Apps > Startup."],
     "noteAdmin", ["관리자 권한으로 켠 프로그램 안에서는 써지지 않습니다. 윈도우가 막기 때문입니다.",
         "It cannot type into programs that run as administrator. Windows blocks this."],
     "noteAccount", ["내용은 이 윈도우 계정에서만 풀리게 암호화해 저장합니다. PC를 바꾸거나 윈도우를 다시 설치하면 다시 넣어야 합니다.",
@@ -210,7 +215,7 @@ StartTarget() => A_IsCompiled ? [A_ScriptFullPath, "/background"] : [A_AhkPath, 
 
 ; 윈도우 쪽에서 꺼 두었는가 (첫 바이트가 홀수이면 꺼 둔 것)
 StartDisabled() {
-    if Custom
+    if Custom || Packaged
         return false
     try return Integer("0x" SubStr(RegRead(StartApproved, AppId ".lnk"), 1, 2)) & 1
     return false
@@ -218,6 +223,11 @@ StartDisabled() {
 
 ; 윈도우를 켤 때 자동으로 켜기를 켜거나 끈다. 실제로 된 상태(true/false)를 돌려준다.
 SetAutoStart(on) {
+    if Packaged {
+        done := SetTask(on)
+        IniWrite done ? "1" : "0", IniPath, "General", "AutoStart"
+        return done
+    }
     try FileDelete StartLink
     if on {
         want := StartTarget()
@@ -233,6 +243,8 @@ SetAutoStart(on) {
 ; 처음 켰을 때는 자동으로 켜기를 켜 둔다. 켜 둔 뒤 프로그램을 옮겼으면 바로 가기를 새 위치로 고친다.
 ; 쓰는 사람이 바로 가기를 직접 지웠으면 끈 것으로 본다.
 KeepStartLink() {
+    if Packaged     ; Store 판은 꾸러미의 시작 작업이 맡는다. 설치하면 켜져 있다
+        return
     state := Conf("AutoStart")
     if state = ""
         return SetAutoStart(true)
@@ -251,6 +263,87 @@ KeepStartLink() {
         if off
             try RegWrite saved, "REG_BINARY", StartApproved, AppId ".lnk"
     }
+}
+
+; ── Microsoft Store 판(MSIX 꾸러미)에서만 쓰는 것 ──
+; 꾸러미 안에서는 시작프로그램 폴더가 꾸러미 전용 자리로 돌려져서 바로 가기를 두어도 윈도우가 보지 못한다.
+; 그래서 자동 시작은 꾸러미에 적어 둔 시작 작업(KeystampStartup)으로 하고, 윈도우가 그 작업으로 켰을 때는 설정 창을 띄우지 않는다.
+IsPackaged() {
+    try return DllCall("GetCurrentPackageFullName", "UInt*", &len := 0, "Ptr", 0, "Int") != 15700    ; 15700 = 꾸러미가 아님
+    return false
+}
+
+; WinRT 클래스의 정적 인터페이스를 얻는다
+RtStatics(name, iid) {
+    DllCall("ole32\IIDFromString", "WStr", iid, "Ptr", guid := Buffer(16), "HRESULT")
+    DllCall("combase\WindowsCreateString", "WStr", name, "UInt", StrLen(name), "Ptr*", &str := 0, "HRESULT")
+    try DllCall("combase\RoGetActivationFactory", "Ptr", str, "Ptr", guid, "Ptr*", &ptr := 0, "HRESULT")
+    finally DllCall("combase\WindowsDeleteString", "Ptr", str)
+    return ComValue(13, ptr)
+}
+
+; WinRT 의 비동기 작업이 끝나기를 기다렸다가 결과를 받는다 (kind 가 "Ptr" 이면 인터페이스, "Int" 이면 숫자)
+RtWait(op, kind) {
+    op := ComValue(13, op)
+    info := ComObjQuery(op, "{00000036-0000-0000-C000-000000000046}")    ; IAsyncInfo
+    status := 0
+    loop 300 {
+        ComCall(7, info, "Int*", &status)       ; 0 = 아직, 1 = 끝남
+        if status
+            break
+        Sleep 10
+    }
+    if status != 1
+        throw Error("WinRT")
+    ComCall(8, op, kind "*", &result := 0)
+    return kind = "Ptr" ? ComValue(13, result) : result
+}
+
+; 윈도우가 시작 작업으로 켠 것인가 (시작 메뉴에서 직접 켠 것이 아닌가)
+StartedByWindows() {
+    try {
+        app := RtStatics("Windows.ApplicationModel.AppInstance", "{9D11E77F-9EA6-47AF-A6EC-46784C5BA254}")
+        ComCall(7, app, "Ptr*", &ptr := 0)      ; GetActivatedEventArgs
+        if !ptr
+            return false
+        args := ComValue(13, ptr)
+        ComCall(6, args, "Int*", &kind := 0)    ; Kind
+        return kind = 1020                      ; ActivationKind.StartupTask
+    }
+    return false
+}
+
+; 꾸러미의 시작 작업
+StartTask() {
+    static id := "KeystampStartup"
+    tasks := RtStatics("Windows.ApplicationModel.StartupTask", "{EE5B60BD-A148-41A7-B26E-E8B88A1E62F8}")
+    DllCall("combase\WindowsCreateString", "WStr", id, "UInt", StrLen(id), "Ptr*", &str := 0, "HRESULT")
+    try ComCall(7, tasks, "Ptr", str, "Ptr*", &op := 0)     ; GetAsync
+    finally DllCall("combase\WindowsDeleteString", "Ptr", str)
+    return RtWait(op, "Ptr")
+}
+
+; 시작 작업이 켜져 있는가 (2 = 켜짐, 4 = 조직 정책으로 켜짐)
+TaskOn() {
+    try {
+        ComCall(8, StartTask(), "Int*", &state := 0)
+        return state = 2 || state = 4
+    }
+    return false
+}
+
+; 시작 작업을 켜거나 끈다. 실제로 된 상태(true/false)를 돌려준다.
+; 윈도우 설정의 '시작 앱'에서 꺼 둔 것은 프로그램이 다시 켤 수 없다. 그때는 false 가 돌아온다.
+SetTask(on) {
+    try {
+        task := StartTask()
+        if on {
+            ComCall(6, task, "Ptr*", &op := 0)      ; RequestEnableAsync
+            RtWait(op, "Int")
+        } else
+            ComCall(7, task)                        ; Disable
+    }
+    return TaskOn()
 }
 
 ; 키 이름. 자주 쓰는 키는 화면 언어로, 나머지는 윈도우가 알려 주는 이름으로 적는다.
@@ -666,8 +759,13 @@ BuildEntry() {
     Entry.AddButton("x+10 yp w62 h26", T("exRemove")).OnEvent("Click", DelEx)
     Entry.AddText("xs w340 h1 y+14 BackgroundE5E5EA")
     auto := Entry.AddCheckbox("xs w340 y+12 cDefault", T("auto"))
-    auto.Value := Conf("AutoStart") = "1" && !!FileExist(StartLink) && !StartDisabled()
-    auto.OnEvent("Click", (*) => (auto.Value := SetAutoStart(auto.Value), Say(T(auto.Value ? "autoOn" : "autoOff"))))
+    auto.Value := Packaged ? TaskOn() : Conf("AutoStart") = "1" && !!FileExist(StartLink) && !StartDisabled()
+    auto.OnEvent("Click", AutoClick)
+    AutoClick(*) {
+        want := auto.Value
+        auto.Value := SetAutoStart(want)
+        Say(T(auto.Value ? "autoOn" : Packaged && want ? "autoWin" : "autoOff"))
+    }
     Entry.AddText("xs w340 h1 y+12 BackgroundE5E5EA")
     Entry.SetFont("s9 c767676 w400")
     Entry.AddText("xs w340 y+10", T("noteAdmin"))

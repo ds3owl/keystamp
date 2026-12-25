@@ -83,11 +83,12 @@ The tests need Python 3 on Windows. They use made-up text and their own data fol
 ```
 python tests\desk.py tests\gui_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\desk.py tests\logic_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\desk.py tests\pick_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\drive_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 ```
 
-- `gui_test` and `logic_test` run on a hidden desktop and use window messages only.
+- `gui_test`, `logic_test` and `pick_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
 - `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. `capture_test` takes all keyboard input for short moments, so it runs only when nobody has typed for 10 minutes.
 
 ## License

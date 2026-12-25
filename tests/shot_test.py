@@ -2,7 +2,7 @@
 사용: shot_test.py <exe> <ahk> <저장 폴더> <그림 파일 앞부분> <결과 파일>   → 앞부분_1.png, 앞부분_2.png"""
 import ctypes as C, ctypes.wintypes as W, os, struct, subprocess, sys, time, traceback
 from PIL import Image
-exe, script, data, png, outp = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5]
+exe, script, data, png, outp = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5]
 out = open(outp, 'w', encoding='utf-8')
 C.WinDLL('shcore').SetProcessDpiAwareness(2)
 u = C.WinDLL('user32'); g32 = C.WinDLL('gdi32'); k32 = C.WinDLL('kernel32')

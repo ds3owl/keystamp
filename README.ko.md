@@ -83,11 +83,12 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 python tests\desk.py tests\gui_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\desk.py tests\logic_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\desk.py tests\pick_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\drive_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 ```
 
-- `gui_test`와 `logic_test`는 보이지 않는 데스크톱에서 창 메시지만으로 돕니다.
+- `gui_test`, `logic_test`, `pick_test`는 보이지 않는 데스크톱에서 창 메시지만으로 돕니다. 키를 읽거나 보내지 않으므로 컴퓨터를 쓰는 중에도 돌릴 수 있습니다.
 - `drive_test`와 `capture_test`는 실제 키보드에 없는 자리로 진짜 키 신호를 보냅니다. 보조 스크립트가 그 신호를 다른 프로그램에 닿기 전에 막습니다. `capture_test`는 잠깐씩 모든 키 입력을 받아 가므로, 10분 넘게 입력이 없을 때만 돕니다.
 
 ## 라이선스

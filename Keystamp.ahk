@@ -637,7 +637,8 @@ BuildEntry() {
 
     tabs.UseTab(2)
     Entry.SetFont("s10 c1A1A1A w400")
-    long := Entry.AddCheckbox("w340 Section", T("longCheck"))
+    ; 체크 칸에 글자색을 주면 테마가 빠져 옛 모양으로 그려지므로 기본 글자색으로 둔다
+    long := Entry.AddCheckbox("w340 Section cDefault", T("longCheck"))
     long.Value := LongPress
     long.OnEvent("Click", SetLong)
     Entry.SetFont("s9 c767676 w400")
@@ -664,7 +665,7 @@ BuildEntry() {
     Entry.AddButton("x+10 yp w62 h26", T("exAdd")).OnEvent("Click", AddEx)
     Entry.AddButton("x+10 yp w62 h26", T("exRemove")).OnEvent("Click", DelEx)
     Entry.AddText("xs w340 h1 y+14 BackgroundE5E5EA")
-    auto := Entry.AddCheckbox("xs w340 y+12", T("auto"))
+    auto := Entry.AddCheckbox("xs w340 y+12 cDefault", T("auto"))
     auto.Value := Conf("AutoStart") = "1" && !!FileExist(StartLink) && !StartDisabled()
     auto.OnEvent("Click", (*) => (auto.Value := SetAutoStart(auto.Value), Say(T(auto.Value ? "autoOn" : "autoOff"))))
     Entry.AddText("xs w340 h1 y+12 BackgroundE5E5EA")

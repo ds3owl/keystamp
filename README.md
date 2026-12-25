@@ -4,9 +4,7 @@ Type saved text with one key. For Windows.
 
 Put a piece of text on a key: a customs number on P, a bank account on A, an email address on F9. Keystamp types it at the cursor. There is no list to open and nothing to search.
 
-[한국어](README.ko.md)
-
-![The Keystamp settings window](docs/keys.en.png)
+<img src="docs/keys.en.png" width="340" alt="The Keystamp settings window">
 
 ## Two ways to type
 
@@ -78,6 +76,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 The build downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes `dist\Keystamp-x.y.z.zip`.
 
+`build-msix.ps1` builds the Microsoft Store package from the same files. It needs the Windows SDK.
+
 The tests need Python 3 on Windows. They use made-up text and their own data folder.
 
 ```
@@ -86,9 +86,11 @@ python tests\desk.py tests\logic_test.py dist\Keystamp\Keystamp.exe dist\Keystam
 python tests\desk.py tests\pick_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\drive_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\store_test.py
 ```
 
 - `gui_test`, `logic_test` and `pick_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
+- `store_test` checks the Microsoft Store package. It needs Developer Mode in Windows. It registers a test package, checks that start at sign-in works through the package, and removes the test package. It does not read or send keys.
 - `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
 
 ## License

@@ -39,7 +39,7 @@ try {
 }
 if ((Get-FileHash -LiteralPath (Join-Path $out 'Keystamp.exe') -Algorithm SHA256).Hash -ne $ahkExeHash) { throw 'Unexpected SHA-256 for AutoHotkey64.exe' }
 
-foreach ($name in 'Keystamp.ahk', 'Keystamp.ico', 'README.md', 'README.ko.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+foreach ($name in 'Keystamp.ahk', 'Keystamp.ico', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination $out
 }
 Copy-Item -Path (Join-Path $root 'docs\*.png') -Destination (Join-Path $out 'docs')

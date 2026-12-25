@@ -3,7 +3,7 @@
 > Keystamp is a free, open-source (MIT) tool for Windows 10 and 11 (64-bit) that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer (0.35 s by default). There is no list to open and nothing to search.
 
 - Price: free. No account. No network connections, no telemetry.
-- Install: download the installer (Keystamp-Setup-x.y.z.exe) from GitHub releases and run it. It installs for the current Windows account, with no administrator rights. A zip that runs without installing is on the same page. The downloads are not code-signed.
+- Install: download the installer (Keystamp-Setup-x.y.z.exe) from GitHub releases and run it. It installs for the current Windows account, with no administrator rights. The download is not code-signed.
 - Two ways to type, both active at the same time: (1) hold one key and press another — the user chooses the key to hold, for example Caps Lock, a Windows key, Right Alt or the Menu key; (2) long-press a key that has text — a short tap still types the normal character.
 - Any key can hold text: letters, numbers, function keys, Backspace and so on. The user picks a key by pressing it. Ctrl, Shift, Alt and Windows keys cannot hold text.
 - The key to hold cannot be a letter, number or symbol key or Space. The Fn key cannot be used: Fn is handled inside the keyboard and Windows never sees it.

@@ -22,8 +22,6 @@ Keystamp needs 64-bit Windows 10 or 11. The installer does not need administrato
 
 The download is not code-signed. Windows SmartScreen or your antivirus may show a warning the first time.
 
-**Without installing:** download `Keystamp-without-installer-x.y.z.zip` from the same page, unzip it anywhere and run `Keystamp.exe`. Use the installed copy or the zip copy, not both at the same time.
-
 ## Set up
 
 1. On the **Keys** tab, click **Choose key** under *Key to hold*. Then press and release the key you want.
@@ -70,21 +68,13 @@ In Windows, open **Settings > Apps > Installed apps** and uninstall **Keystamp**
 
 Your saved text stays in `%LOCALAPPDATA%\Keystamp`. To remove it, delete that folder.
 
-If you use the zip copy:
-
-1. Open the settings window. On the **Settings** tab, turn off **Start when Windows starts**.
-2. Choose **Exit** in the tray menu.
-3. Delete the Keystamp folder.
-
 ## Build and test
 
 ```
-powershell -ExecutionPolicy Bypass -File build.ps1
+powershell -ExecutionPolicy Bypass -File build-setup.ps1
 ```
 
-The build downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes `dist\Keystamp-without-installer-x.y.z.zip`.
-
-`build-setup.ps1` builds the installer, `dist\Keystamp-Setup-x.y.z.exe`, from the same files. It needs Inno Setup 6.
+`build-setup.ps1` builds the installer, `dist\Keystamp-Setup-x.y.z.exe`. It needs Inno Setup 6. It runs `build.ps1` first, which downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes the program files to `dist\Keystamp`.
 
 `build-msix.ps1` builds the Microsoft Store package from the same files. It needs the Windows SDK.
 
@@ -109,4 +99,4 @@ python tests\setup_test.py
 
 Keystamp is under the MIT License. See [LICENSE](LICENSE).
 
-`Keystamp.exe` in the downloads is the unmodified AutoHotkey v2 program, renamed. AutoHotkey is under the GNU GPL v2. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+`Keystamp.exe` in the installer is the unmodified AutoHotkey v2 program, renamed. AutoHotkey is under the GNU GPL v2. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

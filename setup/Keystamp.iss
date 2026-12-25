@@ -76,7 +76,7 @@ begin
 end;
 
 // How many Keystamp processes run from this folder. With Stop, it ends them.
-// A copy that runs from another folder (the zip edition) is left alone.
+// A copy that runs from another folder is left alone.
 function ThisCopy(Stop: Boolean): Integer;
 var
   Locator, Service, List, Item: Variant;

@@ -14,8 +14,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# The same files as the zip: build.ps1 checks the AutoHotkey program and writes dist\Keystamp.
-# If dist\Keystamp already holds the current script, it is used as it is, so the zip that was built with it stays the same file.
+# The same files as the installer: build.ps1 checks the AutoHotkey program and writes dist\Keystamp.
+# If dist\Keystamp already holds the current script, it is used as it is.
 $built = Join-Path $root 'dist\Keystamp'
 $current = (Test-Path -LiteralPath (Join-Path $built 'Keystamp.exe')) -and (Test-Path -LiteralPath (Join-Path $built 'Keystamp.ahk')) -and
     ((Get-FileHash -LiteralPath (Join-Path $built 'Keystamp.ahk')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $root 'Keystamp.ahk')).Hash)

@@ -1,4 +1,4 @@
-# Builds dist\Keystamp-Setup-<version>.exe, the installer, from the same files as the zip. It needs Inno Setup 6.
+# Builds dist\Keystamp-Setup-<version>.exe, the installer, from the files in dist\Keystamp. It needs Inno Setup 6.
 #
 #   powershell -ExecutionPolicy Bypass -File build-setup.ps1
 #
@@ -22,8 +22,7 @@ $first = Get-Content -LiteralPath (Join-Path $root 'Keystamp.ahk') -TotalCount 1
 if ($first -notmatch 'Keystamp (\d+\.\d+\.\d+)') { throw 'The first line of Keystamp.ahk must hold the version' }
 $version = $Matches[1]
 
-# The same files as the zip: build.ps1 checks the AutoHotkey program and writes dist\Keystamp.
-# If dist\Keystamp already holds the current files, it is used as it is, so the zip that was built with it stays the same file.
+# build.ps1 checks the AutoHotkey program and writes dist\Keystamp. If dist\Keystamp already holds the current files, it is used as it is.
 $built = Join-Path $root 'dist\Keystamp'
 $current = Test-Path -LiteralPath (Join-Path $built 'Keystamp.exe')
 foreach ($name in 'Keystamp.ahk', 'Keystamp.ico', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {

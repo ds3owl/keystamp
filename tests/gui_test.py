@@ -225,9 +225,14 @@ def mklink(target, args):
 
 
 def tray_open():
-    for h in tops():
-        if cls(h) == 'AutoHotkey' and os.path.basename(script) in title(h):
-            u.PostMessageW(W.HWND(h), 0x404, 1028, C.c_void_p(0x201)); time.sleep(.9); return True    # 한 번 누름
+    """트레이 그림을 한 번 누른 것을 알린다. 막 켠 직후에는 아직 받을 준비가 안 됐을 수 있어, 창이 뜨지 않으면 몇 번 다시 한다."""
+    for i in range(6):
+        hit = False
+        for h in tops():
+            if cls(h) == 'AutoHotkey' and os.path.basename(script) in title(h):
+                u.PostMessageW(W.HWND(h), 0x404, 1028, C.c_void_p(0x201)); hit = True    # 한 번 누름
+        time.sleep(.9)
+        if hit and entry(): return True
     return False
 
 
@@ -414,6 +419,12 @@ try:
     start('/background')
     ck('자동으로 켜질 때(/background)는 창이 없음', not entry() and pr.poll() is None)
     ck('그때도 트레이로 열림', tray_open() and entry())
+    start('/background')
+    first = pr; pr = subprocess.Popen([exe, script, D]); lim = time.time() + 15
+    while not entry() and time.time() < lim: time.sleep(.3)
+    time.sleep(.5)
+    ck('뒤에서 켜져 있을 때 한 번 더 실행하면(바로 가기를 누른 것) 설정 창이 열리고 하나만 남음',
+       entry() and first.poll() is not None and pr.poll() is None and not errors(), (bool(entry()), first.poll(), pr.poll(), errors()))
     start()
     ck('넣어 둔 것이 있어도 직접 켜면 설정 창', entry())
     for f in dats(): os.remove(os.path.join(D, f))

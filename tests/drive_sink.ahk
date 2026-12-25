@@ -5,7 +5,7 @@
 #NoTrayIcon
 Persistent
 A_MaxHotkeysPerInterval := 5000
-for sc in ["SC076", "SC06E", "SC06D", "SC06C"] {
+for sc in ["SC076", "SC06E", "SC06D", "SC06C", "SC06B"] {
     Hotkey "*" sc, (*) => 0
     Hotkey "*" sc " up", (*) => 0
 }

@@ -89,7 +89,7 @@ python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.a
 ```
 
 - `gui_test`, `logic_test` and `pick_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
-- `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. `capture_test` takes all keyboard input for short moments, so it runs only when nobody has typed for 10 minutes.
+- `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
 
 ## License
 

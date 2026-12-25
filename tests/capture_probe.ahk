@@ -6,5 +6,5 @@
 Persistent
 P_Hook := InputHook("V L0")
 P_Hook.KeyOpt("{All}", "N")
-P_Hook.OnKeyDown := (hook, vk, sc) => (sc >= 0x6C && sc <= 0x6E || sc = 0x76) && FileAppend("Seen`n", A_Args[1], "UTF-8-RAW")
+P_Hook.OnKeyDown := (hook, vk, sc) => (sc >= 0x6B && sc <= 0x6E || sc = 0x76) && FileAppend("Seen`n", A_Args[1], "UTF-8-RAW")
 P_Hook.Start()

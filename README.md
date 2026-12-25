@@ -1,0 +1,97 @@
+# Keystamp
+
+Type saved text with one key. For Windows.
+
+Put a piece of text on a key: a customs number on P, a bank account on A, an email address on F9. Keystamp types it at the cursor. There is no list to open and nothing to search.
+
+[한국어](README.ko.md)
+
+![The Keystamp settings window](docs/keys.en.png)
+
+## Two ways to type
+
+1. **Hold one key and press another.** You choose the key to hold, for example Caps Lock or the left Windows key. Hold it and press P. The text saved on P is typed.
+2. **Long press.** Press P alone a little longer (0.35 s by default). A short tap still types `p` as usual.
+
+Both ways work at the same time. You can turn long press off, and you can change its time.
+
+## Install
+
+1. Download `Keystamp-x.y.z.zip` from the [Releases](../../releases/latest) page and unzip it anywhere.
+2. Run `Keystamp.exe`. The settings window opens.
+
+Keystamp needs 64-bit Windows 10 or 11. There is no installer, and it does not need administrator rights.
+
+The download is not code-signed. Windows SmartScreen or your antivirus may show a warning the first time.
+
+## Set up
+
+1. On the **Keys** tab, click **Choose key** under *Key to hold*. Then press and release the key you want.
+   - Letter, number and symbol keys and Space cannot be chosen.
+   - The Fn key cannot be chosen. Fn is handled inside the keyboard and Windows never sees it.
+2. Click the second **Choose key** and press the key that will hold your text. Give it a name, type the text and click **Save**.
+
+Keystamp stays in the tray. Click the tray icon to open the settings window again. Closing the window does not exit Keystamp. To exit, choose **Exit** in the tray menu.
+
+## Settings
+
+- **Type by long-pressing a key that has text**: turns long press on or off. You can set the time from 0.2 s to 1 s.
+- **Programs where long press is off**: add programs in which you hold keys down, such as games or drawing tools. Full-screen programs and Steam, Epic and Riot games are skipped without adding them.
+- **Start when Windows starts**: on by default. It puts a shortcut in your Startup folder.
+- **Pause** in the tray menu turns Keystamp off until you turn it on again.
+
+## How long press stays out of your way
+
+- Long press starts only when you have not typed a character for 0.7 s. Normal typing is not delayed.
+- Long press is ignored while Ctrl, Shift, Alt or a Windows key is down.
+- Keys that normally repeat while held (Backspace, the arrow keys, Enter and so on) can hold text too. A long press on such a key then types the text instead of repeating. Keystamp tells you this when you choose one.
+
+Keys are matched by their position on the keyboard, so Keystamp works the same in every input language.
+
+## Where your text is kept
+
+- Your text is in `%LOCALAPPDATA%\Keystamp`, one file for each key. Each file is encrypted with Windows DPAPI for your Windows account.
+- The settings window does not show saved text again. To change it, type the new text and save.
+- Keystamp does not use the clipboard and makes no network connections.
+- On a new PC, or after you reinstall Windows, the files cannot be read. Enter your text again.
+
+Keystamp is a convenience tool, not a password manager. Anyone who can use your unlocked Windows session can make it type your saved text. Other programs that run under your account can ask Windows to decrypt the files. Decide what to store with that in mind.
+
+## Limits
+
+- Keystamp cannot type into programs that run as administrator. Windows blocks this.
+- If a Windows key is the key to hold, Windows + L still locks the screen. Text on L then works with long press only.
+- The text for a key is one line.
+- The text is typed as keystrokes into the window that has the focus.
+
+## Uninstall
+
+1. Open the settings window. On the **Settings** tab, turn off **Start when Windows starts**.
+2. Choose **Exit** in the tray menu.
+3. Delete the Keystamp folder. To remove your saved text, also delete `%LOCALAPPDATA%\Keystamp`.
+
+## Build and test
+
+```
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+The build downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes `dist\Keystamp-x.y.z.zip`.
+
+The tests need Python 3 on Windows. They use made-up text and their own data folder.
+
+```
+python tests\desk.py tests\gui_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\desk.py tests\logic_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\drive_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+```
+
+- `gui_test` and `logic_test` run on a hidden desktop and use window messages only.
+- `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. `capture_test` takes all keyboard input for short moments, so it runs only when nobody has typed for 10 minutes.
+
+## License
+
+Keystamp is under the MIT License. See [LICENSE](LICENSE).
+
+`Keystamp.exe` in the release zip is the unmodified AutoHotkey v2 program, renamed. AutoHotkey is under the GNU GPL v2. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

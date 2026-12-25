@@ -27,7 +27,7 @@ li { margin:5px 0; }
 <body><main>
 <nav class="home"><a href="./">← Keystamp</a></nav>
 <h1>Privacy</h1>
-<p class="muted">Keystamp · last updated 25 December 2026</p>
+<p class="muted">Keystamp · last updated 26 December 2026</p>
 
 <div class="card"><b>In short:</b> Keystamp runs on your PC and keeps your text there, encrypted. It makes no network
 connections, so it sends nothing to anyone.</div>
@@ -35,9 +35,10 @@ connections, so it sends nothing to anyone.</div>
 <h2>What stays on your PC</h2>
 <ul>
 <li><b>Your text</b> — in <code>%LOCALAPPDATA%\Keystamp</code>, one file for each key. Each file holds the name you gave
-and the text, encrypted with Windows DPAPI for your Windows account.</li>
+and the text, encrypted with Windows DPAPI for your Windows account. The Microsoft Store version keeps the same files in
+its own app data folder under <code>%LOCALAPPDATA%\Packages</code>.</li>
 <li><b>Your settings</b> — <code>settings.ini</code> in the same folder: the key to hold, the long-press time, the
-programs where long press is off, and whether Keystamp starts with Windows.</li>
+programs where long press is off, whether Keystamp starts with Windows, and whether it is paused.</li>
 </ul>
 <p>Keystamp writes no logs and keeps no history of what you type.</p>
 
@@ -59,7 +60,8 @@ that run under your account can ask Windows to decrypt the files.</p>
 
 <h2>Removing your data</h2>
 <p>Delete a key's text with <b>Delete</b> in the settings window, or delete the folder <code>%LOCALAPPDATA%\Keystamp</code>
-to remove everything.</p>
+to remove everything. Uninstalling Keystamp leaves that folder in place; if you installed it from the Microsoft Store,
+Windows removes your saved text together with the app.</p>
 
 <h2>Questions</h2>
 <p>Open an issue on <a href="https://github.com/ds3owl/keystamp/issues">GitHub</a>. Keystamp is open source, so you can

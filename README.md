@@ -1,6 +1,6 @@
 # Keystamp
 
-Type saved text with one key. For Windows.
+Keystamp is a free, open-source text expander for Windows 10 and 11. It types saved text with one key: hold a key and press another, or long-press a key. [Website](https://ds3owl.github.io/keystamp/)
 
 Put a piece of text on a key: a customs number on P, a bank account on A, an email address on F9. Keystamp types it at the cursor. There is no list to open and nothing to search.
 
@@ -12,6 +12,8 @@ Put a piece of text on a key: a customs number on P, a bank account on A, an ema
 2. **Long press.** Press P alone a little longer (0.35 s by default). A short tap still types `p` as usual.
 
 Both ways work at the same time. You can turn long press off, and you can change its time.
+
+The key you hold keeps its own job. Tap it alone and it does what it always did: Caps Lock still turns Caps Lock on. It acts when you release the key, and only if you release it within half a second. Ctrl, Shift, Alt and Windows keys work as usual while you hold them, with one exception: if you hold Ctrl and press a key that has text, the text is typed and that shortcut is not sent.
 
 ## Install
 
@@ -49,6 +51,7 @@ Keys are matched by their position on the keyboard, so Keystamp works the same i
 ## Where your text is kept
 
 - Your text is in `%LOCALAPPDATA%\Keystamp`, one file for each key. Each file is encrypted with Windows DPAPI for your Windows account.
+- The Microsoft Store version keeps the same files in its own app data folder under `%LOCALAPPDATA%\Packages`.
 - The settings window does not show saved text again. To change it, type the new text and save.
 - Keystamp does not use the clipboard and makes no network connections.
 - On a new PC, or after you reinstall Windows, the files cannot be read. Enter your text again.
@@ -68,6 +71,8 @@ In Windows, open **Settings > Apps > Installed apps** and uninstall **Keystamp**
 
 Your saved text stays in `%LOCALAPPDATA%\Keystamp`. To remove it, delete that folder.
 
+If you installed Keystamp from the Microsoft Store, Windows removes your saved text together with the app.
+
 ## Build and test
 
 ```
@@ -84,13 +89,14 @@ The tests need Python 3 on Windows. They use made-up text and their own data fol
 python tests\desk.py tests\gui_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\desk.py tests\logic_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\desk.py tests\pick_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
+python tests\desk.py tests\single_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\drive_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\store_test.py
 python tests\setup_test.py
 ```
 
-- `gui_test`, `logic_test` and `pick_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
+- `gui_test`, `logic_test`, `pick_test` and `single_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
 - `store_test` checks the Microsoft Store package. It needs Developer Mode in Windows. It registers a test package, checks that start at sign-in works through the package, and removes the test package. It does not read or send keys.
 - `setup_test` checks the installer. It builds an installer under a test name, installs it into a test folder, installs it again over a running copy, and uninstalls it. In place of the Keystamp script it installs a stub that does not read keys. It does not touch a Keystamp that you use.
 - `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.

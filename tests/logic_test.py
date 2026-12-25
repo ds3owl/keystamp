@@ -33,7 +33,7 @@ def run(key):
     env = dict(os.environ, QI_TEST_OUT=LOG)
     pr = subprocess.Popen([exe, '/include', INC, script, D, '/background'], env=env)
     try:
-        pr.wait(45)
+        pr.wait(90)
     except subprocess.TimeoutExpired:
         pr.kill(); say('시간 안에 끝나지 않음')
     try:
@@ -42,22 +42,55 @@ def run(key):
         return []
 
 
-def expect(name, key, tap, masked):
+def expect(name, key, tap, masked, mod=''):
+    """tap: 고른 키만 짧게 눌렀다 뗐을 때 보내는 것, masked: 시작 메뉴를 가리는 키를 보내는가, mod: Ctrl 같은 키일 때 그 이름"""
     got = run(key)
     mask = ['Send|{Blind}{vkE8}'] if masked else []
-    want = ['VAL|start|%s|3|%d|%d' % (key, masked, masked),
-            'MARK|combo', 'VAL|held|1', 'VAL|ready|1'] + mask + ['SendText|' + P] + mask + ['VAL|holding|1',
+    lift = ['Send|{Blind}{%s up}' % mod] if mod else []          # 내용을 쓰는 동안 고른 키를 잠깐 뗀다
+    back = ['Send|{Blind}{%s DownR}' % mod] if mod else []       # 쓴 뒤 되돌린다
+    typed = lambda text: mask + lift + ['SendText|' + text] + back + mask
+    forget = ['Send|{Blind}'] if mod else []                    # 고른 키를 뗀 뒤, AutoHotkey 가 '눌러 둔 키'로 기억한 것을 지운다
+    one, a = 'Send|{vk31SC002}', 'vk41sc01E'                       # 넣어 둔 키(1)를 짧게 쳤을 때 나가는 것, 다른 키(A)
+    m = '1' if mod else '0'
+    want = ['VAL|start|%s|3|%s|%d' % (key, m, masked),
+            'MARK|combo', 'VAL|held|1', 'VAL|ready|1'] + typed(P) + ['VAL|holding|1|' + m,
             'MARK|combo-repeat', 'MARK|combo-unknown',
-            'MARK|up-after-use', 'VAL|down-after-up|0', 'VAL|ready-while-holding|1', 'VAL|ready-other|0', 'VAL|ready-after-keyup|0',
-            'MARK|tap'] + tap + ['MARK|stale', 'VAL|stale-held|0',
-            'MARK|unreadable'] + mask + mask + ['VAL|entry-open|1',
-            'MARK|canhold', 'VAL|canhold|1', 'VAL|canhold-typing|0', 'VAL|canhold-passing|0', 'VAL|canhold-off|0',
-            'MARK|long', 'SendText|' + M, 'VAL|pending|',
-            'MARK|short', 'Send|{SC002}', 'VAL|pending|',
-            'MARK|long-no-up', 'SendText|' + M, 'VAL|gave-up|1|',
-            'MARK|numpad', 'Send|{vk61SC04F}', 'Send|{SC04F}', 'Send|{SC01E}',
-            'MARK|pause', 'VAL|paused|1|1|Keystamp (잠시 꺼짐)|잠시 꺼 둔 상태입니다. 트레이 메뉴에서 다시 켤 수 있습니다.', 'VAL|resumed|0|0|Keystamp',
-            'MARK|text', 'VAL|sec|0.35|1|0.2', 'VAL|repeats|1100', 'VAL|startup-off|010', 'MARK|end']
+            'MARK|up-after-use'] + forget + ['VAL|down-after-up|0|0', 'VAL|ready-while-holding|1', 'VAL|ready-other|0', 'VAL|ready-after-keyup|0',
+            'MARK|tap'] + tap + [
+            'MARK|missed-up', 'VAL|held-fresh|1', 'VAL|held-later|%d' % (not mod), 'VAL|ready-later|%d' % (not mod)] + tap + [
+            'MARK|altgr', 'VAL|held-altgr|%d' % (mod != 'LControl'), 'VAL|held-ralt|1'] + tap + [
+            'MARK|stale', 'VAL|stale-held|0',
+            'MARK|unreadable'] + mask + lift + back + mask + forget + ['VAL|entry-open|1',
+            'MARK|canhold', 'VAL|canhold-typing|0', 'VAL|canhold-passing|0', 'VAL|canhold-off|0', 'VAL|canhold-shift|0', 'VAL|idle||0',
+            'MARK|long', 'VAL|canhold|1', 'VAL|waiting|SC002|0|1', 'VAL|canhold-repeat|1', 'VAL|canhold-other|0',
+            'SendText|' + M, 'VAL|typed|SC002|1|0', 'VAL|canhold-held|1', 'VAL|pending|',
+            'MARK|short', one, 'VAL|pending||1', 'VAL|canhold-grabbing|0', 'VAL|grab-ended|0',
+            'MARK|roll', one, 'Send|{Blind}{%s down}' % a, 'VAL|pending||1', 'Send|{Blind}{%s up}' % a, 'VAL|passing|0',
+            'MARK|shift-letter', 'VAL|buffered|1|SC002', one, 'Send|{Blind}{vkA0sc02A DownR}', 'Send|{Blind}{%s down}' % a,
+            'Send|{Blind}{%s up}' % a, 'Send|{Blind}{vkA0sc02A up}',
+            'MARK|shift-long', 'SendText|' + M, 'Send|{Blind}{vkA0sc02A DownR}', 'VAL|typed|SC002|1',
+            'MARK|packet', one, 'SendText|가',
+            'MARK|combo-while-waiting', one] + typed(P) + ['VAL|pending|'] + forget + [
+            'MARK|pause-while-waiting', one, 'VAL|paused|1|',
+            'MARK|long-no-up', 'SendText|' + M, 'VAL|held|SC002|1', 'VAL|gave-up||0',
+            'MARK|late-up', one, 'VAL|pending||0',
+            'MARK|queued-up', one, 'VAL|pending||0',
+            'MARK|lost-up', one, 'VAL|pending||0',
+            'MARK|held-phys', 'SendText|' + M, 'VAL|typed|SC002|1',
+            'MARK|window-changed', one, 'VAL|pending||0', 'VAL|repeat-after-change|1|0',
+            'MARK|up-seen-only', 'SendText|' + M, 'VAL|released||0',
+            'MARK|trigger-while-waiting'] + (['VAL|pending|SC002', one] if mod else [one, 'VAL|pending|'] + tap) + [
+            'MARK|ready-after-up', 'VAL|ready-same-key|0', 'VAL|ready-after-up|1', one,
+            'MARK|settle', one, 'Send|{Blind}{vkA0sc02A DownR}', 'VAL|held|1|0'] + mask + lift + [
+            'SendText|' + P, 'Send|{Blind}{vkA0 up}'] + back + mask + forget + ['VAL|held|0',
+            'MARK|refresh'] + typed(P) + ['VAL|fresh|1'] + forget + [
+            'MARK|nested'] + mask + ['SendText|' + P] + mask + ['VAL|lifted-kept|1',
+            'MARK|soft-hold'] + ((typed(P) + ['VAL|pressed|1|1'] + forget + ['VAL|pressed-after-up|0|0|0'] + mask + lift + ['SendText|' + P] + mask + ['VAL|pressed|0|0']) if mod else []) + [
+            'MARK|menu', 'VAL|in-menu|1|SC002|1|0', 'VAL|repeat-in-menu|1', 'Send|{Blind}{vkA0 up}', 'VAL|after-menu|SC002|1|0|0', 'VAL|released||0',
+            'MARK|menu-idle', 'VAL|holding-kept|1', 'VAL|canhold-in-menu|0', 'VAL|holding-in-menu|0', 'VAL|ready-in-menu|0', 'VAL|canhold-after-menu|1', one,
+            'MARK|numpad', 'Send|{vk61SC04F}', 'Send|{SC04F}', 'Send|{vk41SC01E}', 'Send|{SC045}',
+            'MARK|pause', 'VAL|paused|1|1|Keystamp (잠시 꺼짐)|잠시 꺼 둔 상태입니다. 트레이 메뉴에서 다시 켤 수 있습니다.|1', 'VAL|resumed|0|0|Keystamp|0',
+            'MARK|text', 'VAL|sec|0.35|1|0.2', 'VAL|repeats|1100', 'VAL|older|111010', 'VAL|startup-off|010', 'MARK|end']
     ok = got == want
     res.append(ok); say('통과' if ok else '실패', name)
     if not ok:
@@ -70,7 +103,9 @@ try:
     # Caps Lock: 직접 잡아 두는 키. 짧게 눌렀다 떼면 원래 기능을 보낸다.
     expect('Caps Lock 을 누르고 있을 키로', 'vk14sc03A', ['Send|{Blind}{vk14sc03A}'], False)
     # 왼쪽 Windows 키: 원래 기능을 살려 두는 키. 시작 메뉴가 열리지 않게 가리는 키를 앞뒤로 보낸다.
-    expect('왼쪽 Windows 키를 누르고 있을 키로', 'vk5Bsc15B', [], True)
+    expect('왼쪽 Windows 키를 누르고 있을 키로', 'vk5Bsc15B', [], True, 'LWin')
+    # 왼쪽 Ctrl: AltGr 이 있는 자판에서는 AltGr 을 누를 때 끼어드는 왼쪽 Ctrl 과 가려야 한다.
+    expect('왼쪽 Ctrl 을 누르고 있을 키로', 'vkA2sc01D', [], False, 'LControl')
 except Exception:
     res.append(False); say('시험 도중 오류'); say(traceback.format_exc())
 finally:

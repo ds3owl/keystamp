@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keystamp – Type saved text with one key on Windows</title>
-<meta name="description" content="Keystamp types your saved text with one key on Windows: hold a key and press another, or long-press a key. Free and open source. Text stays encrypted on your PC.">
+<title>Keystamp – Text expander for Windows: type saved text with one key</title>
+<meta name="description" content="Keystamp is a free, open-source text expander for Windows. Type your email address or any saved line with one key: hold a key and press another, or long-press.">
 <meta name="keywords" content="text expander windows, type saved text with one key, long press key to type text, hold key shortcut text, autohotkey text expander, paste without clipboard, snippet hotkey windows 11, caps lock shortcut text, hotstring alternative, free text expander">
 <link rel="canonical" href="https://ds3owl.github.io/keystamp/">
 <link rel="icon" href="media/icon.png">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#07070b" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Keystamp — Type saved text with one key">
-<meta property="og:description" content="Hold a key and press another, or long-press a key, and Keystamp types your saved text. Free and open source, for Windows.">
+<meta property="og:title" content="Keystamp — Text expander for Windows: type saved text with one key">
+<meta property="og:description" content="A free, open-source text expander for Windows. Hold a key and press another, or long-press a key, and Keystamp types your saved text.">
 <meta property="og:image" content="https://ds3owl.github.io/keystamp/media/og.png">
 <meta property="og:url" content="https://ds3owl.github.io/keystamp/">
 <meta property="og:locale" content="en_US">
@@ -26,14 +26,14 @@
   "operatingSystem": "Windows 10, Windows 11",
   "applicationCategory": "UtilitiesApplication",
   "inLanguage": "en",
-  "description": "Keystamp types your saved text with one key on Windows: hold a key and press another, or long-press a key.",
+  "description": "Keystamp is a free text expander for Windows that types your saved text with one key: hold a key and press another, or long-press a key.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "license": "https://opensource.org/license/mit",
   "downloadUrl": "https://github.com/ds3owl/keystamp/releases/latest",
   "image": "https://ds3owl.github.io/keystamp/media/og.png",
   "url": "https://ds3owl.github.io/keystamp/",
-  "softwareVersion": "0.1.0",
-  "dateModified": "2026-12-25",
+  "softwareVersion": "0.1.1",
+  "dateModified": "2026-12-26",
   "screenshot": "https://ds3owl.github.io/keystamp/media/app-keys.png",
   "softwareRequirements": "Windows 10 or 11 (64-bit)",
   "releaseNotes": "https://github.com/ds3owl/keystamp/releases",
@@ -61,7 +61,7 @@
       "name": "What is Keystamp?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "A free, open-source tool for Windows that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer. There is no list to open and nothing to search."
+        "text": "A free, open-source text expander for Windows that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer. There is no list to open and nothing to search."
       }
     },
     {
@@ -70,6 +70,38 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Run Keystamp, click Choose key under Text for each key and press the key you want. Type the text and click Save. From then on, pressing that key for about 0.35 s types the text. A short tap still types the normal character."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is Keystamp a text expander?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, with one difference. A text expander usually waits for an abbreviation that you type. Keystamp waits for a key, so there is no abbreviation to remember."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I type my email address with one key on Windows?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open Keystamp, click Choose key under Text for each key and press a key, for example F9. Type your email address and click Save. Then press F9 for about 0.35 s and the address is typed at the cursor. A short press of F9 still works as F9."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I assign text to a function key on Windows?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Click Choose key, press the function key, type the text and click Save. A long press types the text. So does holding your chosen key and pressing the function key. The text for a key is one line."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I have to write a script?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. You choose the keys and type the text in the settings window."
       }
     },
     {
@@ -98,6 +130,14 @@
     },
     {
       "@type": "Question",
+      "name": "Does the key I hold still do its own job?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Tap it alone and it does what it always did: Caps Lock still turns Caps Lock on. It acts when you release the key, and only if you release it within half a second. Ctrl, Shift, Alt and Windows keys work as usual while you hold them. If you hold Ctrl and press a key that has text, the text is typed and that shortcut is not sent."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can I use the Fn key?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -109,7 +149,7 @@
       "name": "Where is my text stored?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "On your PC, in %LOCALAPPDATA%\\Keystamp, one file for each key. Each file is encrypted with Windows DPAPI for your Windows account. On a new PC, or after you reinstall Windows, enter your text again."
+        "text": "On your PC, in %LOCALAPPDATA%\\Keystamp, one file for each key. Each file is encrypted with Windows DPAPI for your Windows account. The Microsoft Store version keeps the same files in its own app data folder under %LOCALAPPDATA%\\Packages. On a new PC, or after you reinstall Windows, enter your text again."
       }
     },
     {
@@ -149,7 +189,7 @@
       "name": "How do I remove it?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Turn off Start when Windows starts in Settings, choose Exit in the tray menu and delete the Keystamp folder. To remove your saved text, also delete %LOCALAPPDATA%\\Keystamp."
+        "text": "In Windows, open Settings > Apps > Installed apps and uninstall Keystamp. Your saved text stays in %LOCALAPPDATA%\\Keystamp until you delete that folder. If you installed Keystamp from the Microsoft Store, Windows removes your saved text together with the app."
       }
     },
     {
@@ -176,14 +216,14 @@ a { color:var(--accent); text-decoration:none; }
 .home a:hover { color:var(--accent); }
 header { text-align:center; padding:72px 0 28px; }
 h1 { font-size:clamp(44px,8vw,88px); line-height:1; margin:0; letter-spacing:-.02em; }
-.lede { font-size:clamp(19px,2.6vw,26px); color:var(--muted); margin:16px auto 0; max-width:720px; }
+.lede { font-size:clamp(19px,2.6vw,26px); color:var(--muted); margin:16px auto 0; max-width:720px; text-wrap:balance; }
 .cta { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin:30px 0 8px; }
 .btn { display:inline-block; padding:13px 26px; border-radius:999px; font-weight:600; font-size:17px; }
 .btn.primary { background:var(--ink); color:var(--bg); }
 .btn.ghost { border:1px solid var(--line); color:var(--ink); }
 .small { color:var(--muted); font-size:14px; }
 .version { margin-top:4px; }
-section h2.big { font-size:clamp(30px,4.6vw,46px); text-align:center; margin:84px 0 8px; letter-spacing:-.01em; }
+section h2.big { font-size:clamp(30px,4.6vw,46px); text-align:center; margin:84px 0 8px; letter-spacing:-.01em; text-wrap:balance; }
 section p.sub { text-align:center; color:var(--muted); margin:0 auto 30px; max-width:640px; font-size:18px; }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; }
 .tile { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; text-align:left; }
@@ -246,13 +286,13 @@ footer { text-align:center; color:var(--muted); font-size:13px; padding:70px 0 4
   <nav class="home"><a href="https://ds3owl.github.io/">← ds3owl</a></nav>
   <header>
     <h1>Keystamp</h1>
-    <p class="lede">Type saved text with one key. Hold a key and press another, or just press a little longer.</p>
+    <p class="lede">A free text expander for Windows that works with one key. Hold a key and press another, or press a little longer, and your saved text is typed.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/ds3owl/keystamp/releases/latest">Download for Windows</a>
       <a class="btn ghost" href="https://github.com/ds3owl/keystamp">View on GitHub</a>
     </div>
     <div class="small">Free · Open source (MIT) · No account · No network connections</div>
-    <div class="small version">Version <a href="https://github.com/ds3owl/keystamp/releases/tag/v0.1.0">0.1.0</a> · Updated <time datetime="2026-12-25">2026-12-25</time></div>
+    <div class="small version">Version <a href="https://github.com/ds3owl/keystamp/releases/tag/v0.1.1">0.1.1</a> · Updated <time datetime="2026-12-26">2026-12-26</time></div>
   </header>
 
   <section>
@@ -276,7 +316,7 @@ footer { text-align:center; color:var(--muted); font-size:13px; padding:70px 0 4
   </section>
 
   <section>
-    <h2 class="big">Your keys. Your text.</h2>
+    <h2 class="big">Put your email address, or any line of text, on a key.</h2>
     <p class="sub">Nothing is fixed. You decide which key holds what — by pressing it.</p>
     <div class="feats">
       <div class="feat"><div class="media"><img src="media/app-keys.png" alt="The Keys tab: Caps Lock is the key to hold; P, A and F9 have text" loading="lazy" width="798" height="1296"></div><div class="text"><h3>Put text on any key.</h3><p>Click <b>Choose key</b> and press the key you want — a letter, a number, <kbd>F9</kbd>, even <kbd>Backspace</kbd>. Give it a name, type the text and save.</p><ul><li>The key to hold is yours to choose too: <kbd>Caps Lock</kbd>, a Windows key, <kbd>Right Alt</kbd>, the Menu key and so on.</li><li>Letter, number and symbol keys and <kbd>Space</kbd> can hold text, but they cannot be the key to hold.</li><li>The <kbd>Fn</kbd> key cannot be used. Fn is handled inside the keyboard and Windows never sees it.</li><li>Keys are matched by their position on the keyboard, so it works the same in every input language.</li></ul></div></div>
@@ -292,18 +332,23 @@ footer { text-align:center; color:var(--muted); font-size:13px; padding:70px 0 4
 
   <section class="faq" id="faq">
     <h2 class="big">Questions</h2>
-    <h3>What is Keystamp?</h3><p>A free, open-source tool for Windows that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer. There is no list to open and nothing to search.</p>
+    <h3>What is Keystamp?</h3><p>A free, open-source text expander for Windows that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer. There is no list to open and nothing to search.</p>
     <h3>How do I type saved text by long-pressing a key on Windows?</h3><p>Run Keystamp, click <i>Choose key</i> under <i>Text for each key</i> and press the key you want. Type the text and click <i>Save</i>. From then on, pressing that key for about 0.35&nbsp;s types the text. A short tap still types the normal character.</p>
+    <h3>Is Keystamp a text expander?</h3><p>Yes, with one difference. A text expander usually waits for an abbreviation that you type. Keystamp waits for a key, so there is no abbreviation to remember.</p>
+    <h3>How do I type my email address with one key on Windows?</h3><p>Open Keystamp, click <i>Choose key</i> under <i>Text for each key</i> and press a key, for example F9. Type your email address and click <i>Save</i>. Then press F9 for about 0.35&nbsp;s and the address is typed at the cursor. A short press of F9 still works as F9.</p>
+    <h3>How do I assign text to a function key on Windows?</h3><p>Click <i>Choose key</i>, press the function key, type the text and click <i>Save</i>. A long press types the text. So does holding your chosen key and pressing the function key. The text for a key is one line.</p>
+    <h3>Do I have to write a script?</h3><p>No. You choose the keys and type the text in the settings window.</p>
     <h3>How do I install it?</h3><p>Download <code>Keystamp-Setup</code> from <a href="https://github.com/ds3owl/keystamp/releases/latest">GitHub</a> and run it. It installs Keystamp for your Windows account and does not need administrator rights. Keystamp needs 64-bit Windows 10 or 11. The download is not code-signed, so Windows may show <i>Windows protected your PC</i> (<i>More info</i> → <i>Run anyway</i>).</p>
     <h3>Is it free?</h3><p>Yes. Keystamp is free and open source under the MIT License.</p>
     <h3>Does long press slow down my typing?</h3><p>No. A long press only counts when you have not typed a character for 0.7&nbsp;s, and it is ignored while Ctrl, Shift, Alt or a Windows key is down.</p>
+    <h3>Does the key I hold still do its own job?</h3><p>Yes. Tap it alone and it does what it always did: Caps Lock still turns Caps Lock on. It acts when you release the key, and only if you release it within half a second. Ctrl, Shift, Alt and Windows keys work as usual while you hold them. If you hold Ctrl and press a key that has text, the text is typed and that shortcut is not sent.</p>
     <h3>Can I use the Fn key?</h3><p>No. The Fn key is handled inside the keyboard and Windows never sees it, so no program can use it. Choose another key to hold, such as Caps Lock, a Windows key, Right Alt or the Menu key.</p>
-    <h3>Where is my text stored?</h3><p>On your PC, in <code>%LOCALAPPDATA%\Keystamp</code>, one file for each key. Each file is encrypted with Windows DPAPI for your Windows account. On a new PC, or after you reinstall Windows, enter your text again. <a href="privacy.html">Privacy</a>.</p>
+    <h3>Where is my text stored?</h3><p>On your PC, in <code>%LOCALAPPDATA%\Keystamp</code>, one file for each key. Each file is encrypted with Windows DPAPI for your Windows account. The Microsoft Store version keeps the same files in its own app data folder under <code>%LOCALAPPDATA%\Packages</code>. On a new PC, or after you reinstall Windows, enter your text again. <a href="privacy.html">Privacy</a>.</p>
     <h3>Is it a password manager?</h3><p>No. It is a convenience tool. Anyone who can use your unlocked Windows session can make it type your saved text, and other programs that run under your account can ask Windows to decrypt the files. Decide what to store with that in mind.</p>
     <h3>Does it send my data anywhere?</h3><p>No. Keystamp makes no network connections and has no account. It does not use the clipboard.</p>
     <h3>Does it work in games and in programs that run as administrator?</h3><p>Long press is skipped in full-screen programs and in Steam, Epic and Riot games; hold-and-press keeps working. Keystamp cannot type into programs that run as administrator. Windows blocks this.</p>
     <h3>What is inside the download?</h3><p>The Keystamp script, and <code>Keystamp.exe</code>, which is the unmodified <a href="https://www.autohotkey.com/">AutoHotkey</a> v2 program, renamed. AutoHotkey is under the GNU GPL v2; its source code is attached to every release.</p>
-    <h3>How do I remove it?</h3><p>Turn off <i>Start when Windows starts</i> in Settings, choose <i>Exit</i> in the tray menu and delete the Keystamp folder. To remove your saved text, also delete <code>%LOCALAPPDATA%\Keystamp</code>.</p>
+    <h3>How do I remove it?</h3><p>In Windows, open <i>Settings &gt; Apps &gt; Installed apps</i> and uninstall <b>Keystamp</b>. Your saved text stays in <code>%LOCALAPPDATA%\Keystamp</code> until you delete that folder. If you installed Keystamp from the Microsoft Store, Windows removes your saved text together with the app.</p>
     <h3>Which languages?</h3><p>English and Korean. It follows your Windows display language.</p>
   </section>
 
@@ -312,6 +357,7 @@ footer { text-align:center; color:var(--muted); font-size:13px; padding:70px 0 4
     <p class="sub">Something broken, an idea, or a question — tell me on GitHub.</p>
     <div class="cta">
       <a class="btn ghost" href="https://github.com/ds3owl/keystamp/issues/new">Report a bug or suggest a feature</a>
+      <a class="btn ghost" href="guide/type-email-address-with-one-key/">Guide: your email address on one key</a>
       <a class="btn ghost" href="https://github.com/ds3owl/keystamp#readme">Read the manual</a>
       <a class="btn ghost" href="https://github.com/sponsors/ds3owl">Sponsor</a>
     </div>

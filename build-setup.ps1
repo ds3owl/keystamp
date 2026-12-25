@@ -9,7 +9,8 @@ param(
     [string]$AppGuid = '',
     [string]$BundleDir = '',
     [string]$OutputName = '',
-    [string]$TestStartupDir = ''
+    [string]$TestStartupDir = '',
+    [string]$TestDataDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +37,7 @@ if ($AppGuid) { $defines += "/DAppGuid=$AppGuid" }
 if ($BundleDir) { $defines += "/DBundleDir=$BundleDir" }
 if ($OutputName) { $defines += "/DOutputName=$OutputName" } else { $OutputName = "Keystamp-Setup-$version" }
 if ($TestStartupDir) { $defines += "/DTestStartupDir=$TestStartupDir" }
+if ($TestDataDir) { $defines += "/DTestDataDir=$TestDataDir" }
 
 & $iscc /Q @defines (Join-Path $root 'setup\Keystamp.iss')
 if ($LASTEXITCODE -ne 0) { throw 'installer compile failed' }

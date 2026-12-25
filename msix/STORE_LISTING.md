@@ -49,12 +49,12 @@ logo are written to `dist\store\` by `tools\store_shots.py` (not committed).
 
 **Product name**: Keystamp
 
-**Short description**: Type saved text with one key: hold a key and press another, or long-press a key.
+**Short description**: A text expander for Windows that works with one key. Save your email address, bank account number or any line of text on a key, then hold a key and press it, or long-press it.
 
 **Description** *(required)*:
-Type saved text with one key.
+Keystamp is a text expander for Windows that types saved text with one key: your email address on F9, a bank account on A. There is no abbreviation to remember.
 
-Put a piece of text on a key: a customs number on P, a bank account on A, an email address on F9. Keystamp types it where the cursor is. There is no list to open and nothing to search.
+Put text on a key once, and Keystamp types it where the cursor is. There is no list to open and nothing to search.
 
 Two ways to type, both active at the same time:
 • Hold one key and press another. You choose the key to hold, for example Caps Lock. Hold it and press P, and the text saved on P is typed.
@@ -81,6 +81,15 @@ Free and open source (MIT). English and Korean.
 - Pause from the tray menu
 - English and Korean
 
-**Search terms** (max 7): text expander · snippets · hotkey · long press · keyboard shortcut · auto type · text shortcut
+**Search terms** (max 7): text expander · snippets · hotkey · long press · type text with one key · text replacement · email address shortcut
 
-**What's new**: empty (first release).
+**What's new** (0.1.1):
+Fixes only.
+• Keys typed right after a key that has text keep their order.
+• A long press types your text only if the key is still down when the time is up, and only into the window where you started pressing.
+• While the Keystamp tray menu is open, keys go to the menu.
+• A short tap types the character of the keyboard layout that the active window uses.
+• Layouts with AltGr: pressing AltGr no longer counts as holding left Ctrl.
+• Spaces at the start and end of saved text are kept.
+• From this version on, Pause is kept across an update. Keystamp asks Windows to start it again after a Store update.
+• AutoHotkey's in-memory key history is turned off.

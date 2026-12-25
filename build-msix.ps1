@@ -15,10 +15,13 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # The same files as the installer: build.ps1 checks the AutoHotkey program and writes dist\Keystamp.
-# If dist\Keystamp already holds the current script, it is used as it is.
+# If dist\Keystamp already holds the current files, it is used as it is (the same check as build-setup.ps1).
 $built = Join-Path $root 'dist\Keystamp'
-$current = (Test-Path -LiteralPath (Join-Path $built 'Keystamp.exe')) -and (Test-Path -LiteralPath (Join-Path $built 'Keystamp.ahk')) -and
-    ((Get-FileHash -LiteralPath (Join-Path $built 'Keystamp.ahk')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $root 'Keystamp.ahk')).Hash)
+$current = Test-Path -LiteralPath (Join-Path $built 'Keystamp.exe')
+foreach ($name in 'Keystamp.ahk', 'Keystamp.ico', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+    $copy = Join-Path $built $name
+    if (-not (Test-Path -LiteralPath $copy) -or (Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root $name)).Hash) { $current = $false }
+}
 if (-not $current) { & (Join-Path $root 'build.ps1') | Out-Null }
 $first = Get-Content -LiteralPath (Join-Path $root 'Keystamp.ahk') -TotalCount 1 -Encoding UTF8
 if ($first -notmatch 'Keystamp (\d+)\.(\d+)\.(\d+)') { throw 'Version not found in the first line of Keystamp.ahk' }

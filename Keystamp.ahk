@@ -1,4 +1,4 @@
-; Keystamp 0.1.0 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
+; Keystamp 0.1.1 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
 ;  1) 고른 키를 누른 채, 내용을 넣어 둔 키를 누른다.
 ;  2) 글자를 치다 멈춘 뒤(IdleMs) 내용을 넣어 둔 키만 살짝 길게(HoldMs) 누른다. 짧게 치면 그 키의 평소 기능이다.
 ;
@@ -8,8 +8,10 @@
 ; 내용은 윈도우 계정에 묶인 암호화(DPAPI)로만 저장하고, 클립보드를 쓰지 않는다.
 ; 키는 키 위치 번호(sc)로 잡으므로 한글 상태에서도 똑같이 작동한다.
 #Requires AutoHotkey v2.0
-#SingleInstance Force
+#SingleInstance Off       ; 이미 켜져 있는 것은 아래에서 직접 살핀다 (다른 폴더에 설치된 것도 하나로 보려고)
 Persistent
+KeyHistory 0              ; 누른 키와 써 넣은 글자의 기록을 메모리에 남기지 않는다
+ListLines 0
 SetStoreCapsLockMode false
 SendMode "Event"          ; 기본 방식은 보내는 동안 키 감시가 꺼져, 그때 뗀 키를 놓친다
 SetKeyDelay 0, -1         ; 글자 사이를 아주 잠깐 쉰다. 전혀 쉬지 않으면 글자를 빠뜨리는 프로그램이 있다
@@ -20,28 +22,112 @@ IdleMs := 700       ; 마지막 글자를 친 뒤 이만큼 지나야 길게 누
 TapMs := 500        ; 고른 키를 이보다 짧게 눌렀다 떼면 그 키의 원래 기능을 한다
 StaleMs := 5000     ; 고른 키를 뗀 신호를 놓쳤을 때, 이 시간 뒤에는 누르지 않은 것으로 본다
 GoneMs := 2500      ; 누르고 있던 키의 신호가 이만큼 끊기면 뗀 것으로 본다 (뗀 신호를 놓쳤을 때)
+GraceMs := 100      ; Ctrl 같은 키를 누른 뒤 이만큼은 윈도우가 아는 상태와 맞춰 보지 않는다 (아직 반영되지 않았을 수 있다)
+QuietMs := 30       ; 길게 누르는지 기다리다 받아 둔 키를 다시 보낸 뒤, 키 신호가 이만큼 끊기면 받아 두기를 끝낸다
 Times := [200, 250, 300, 350, 400, 500, 600, 800, 1000]    ; 고를 수 있는 길게 누르는 시간
 Games := "i)steamapps|Epic Games|Riot Games|mGBA|RetroArch|Dolphin|melonDS|EmuHawk|Ryujinx"    ; 길게 누르기를 받지 않을 프로그램
 
 DataDir := EnvGet("LOCALAPPDATA") "\" AppId
 Background := false ; 윈도우를 켤 때 자동으로 켜진 것인가. 그때는 설정 창을 띄우지 않는다
 Custom := false     ; 저장 폴더를 따로 받았는가 (시험할 때). 그때는 진짜 시작프로그램 폴더를 건드리지 않는다
+Resume := false     ; 업데이트 때문에 꺼졌다가 다시 켜진 것인가. 그때는 잠시 꺼 둔 상태를 되살린다
 for arg in A_Args {
     if arg = "/background"
         Background := true
+    else if arg = "/resume"
+        Resume := true
     else
         DataDir := arg, Custom := true
 }
 Packaged := IsPackaged()    ; Microsoft Store 판(MSIX 꾸러미)인가. 그때는 자동 시작을 꾸러미의 시작 작업으로 한다
-if Packaged && StartedByWindows()
-    Background := true
-DirCreate DataDir
+if Packaged {
+    if StartedByWindows()
+        Background := true
+    ; Store 는 업데이트할 때 켜져 있는 프로그램을 끄고, 다시 켜 달라고 해 둔 프로그램만 다시 켠다.
+    ; 다시 켤 때 붙일 말은 AutoHotkey 가 아는 /restart 만 쓴다 (모르는 말은 스크립트 파일 이름으로 읽어 버린다).
+    if InStr(DllCall("GetCommandLineW", "Str"), " /restart")
+        Background := true, Resume := true
+    try DllCall("RegisterApplicationRestart", "WStr", "/restart", "UInt", 11)    ; 11 = 오류로 꺼졌을 때와 PC 를 다시 켰을 때는 빼고
+}
+; 먼저 켜져 있는 Keystamp 가 있을 때: 자동으로 켜진 쪽은 조용히 물러난다 (먼저 켜진 쪽의 창에 치던 내용을 지우지 않는다).
+; 직접 켠 쪽은 먼저 켜져 있던 것을 끄고 그 자리를 잇는다. 나보다 늦게 켜진 것은 세지 않는다: 둘이 거의 동시에 켜져도
+; (설치한 것과 Store 것이 함께 자동으로 켜질 때, 바로 가기를 잇달아 두 번 눌렀을 때) 서로 물러나거나 서로 꺼서 둘 다 없어지지 않고 하나가 남는다.
+if (Others := OlderCopies()).Length {
+    if Background
+        ExitApp
+    CloseCopies(Others)
+}
+SetTimer SecondLook, -1500
+
+; 거의 동시에 켜지면 먼저 켜진 쪽의 창이 아직 만들어지지 않아 못 보고 지나칠 수 있다. 조금 뒤에 한 번 더 본다.
+SecondLook() {
+    if !(older := OlderCopies()).Length
+        return
+    if Background
+        ExitApp
+    CloseCopies(older)
+}
+try DirCreate DataDir
 IniPath := DataDir "\settings.ini"
 StartLink := (Custom ? DataDir : A_Startup) "\" AppId ".lnk"    ; 윈도우를 켤 때 자동으로 켜는 바로 가기
 IconPath := A_ScriptDir "\" AppId ".ico"
 ; 윈도우의 '시작 앱' 설정이나 작업 관리자에서 꺼 둔 표시가 있는 곳
 StartApproved := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
 Conf(key, default := "") => IniRead(IniPath, "General", key, default)
+
+; 설정 파일에 적는다. 적지 못해도(읽기 전용이거나 권한이 없을 때) 프로그램은 그대로 돈다. 적었으면 true.
+SetConf(key, value) {
+    try IniWrite value, IniPath, "General", key
+    catch
+        return false
+    return true
+}
+
+; 스크립트의 주 창 제목("스크립트 경로 - AutoHotkey v2...")이 Keystamp 의 것인가.
+; 시험할 때(custom)는 같은 경로의 것만 같은 프로그램으로 본다. 그래서 시험이 쓰는 사람이 켜 둔 Keystamp 를 건드리지 않는다.
+IsCopy(title, custom, path) => custom ? InStr(title, path " - ") = 1 : title ~= "i)\\\Q" AppId ".ahk\E - AutoHotkey"
+
+; 프로세스가 켜진 때 (윈도우의 시각 값). 알 수 없으면 0
+StartedAt(pid) {
+    made := 0
+    try if handle := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", pid, "Ptr") {
+        DllCall("GetProcessTimes", "Ptr", handle, "Int64*", &made, "Int64*", 0, "Int64*", 0, "Int64*", 0)
+        DllCall("CloseHandle", "Ptr", handle)
+    }
+    return made
+}
+
+; 나보다 먼저 켜진 프로세스인가. mine 과 other 는 켜진 때이고, 알 수 없으면(0) 먼저 켜진 것으로 본다. 같으면 번호가 작은 쪽이 먼저다.
+IsOlder(mine, me, other, pid) => !mine || !other || other < mine || (other = mine && pid < me)
+
+; 나보다 먼저 켜져 있는 다른 Keystamp 들의 주 창
+OlderCopies() {
+    found := []
+    me := DllCall("GetCurrentProcessId", "UInt"), mine := StartedAt(me)
+    hidden := A_DetectHiddenWindows
+    DetectHiddenWindows true
+    try for hwnd in WinGetList("ahk_class AutoHotkey")
+        try if hwnd != A_ScriptHwnd && IsCopy(WinGetTitle(hwnd), Custom, A_ScriptFullPath) {
+            pid := WinGetPID(hwnd)
+            if pid != me && IsOlder(mine, me, StartedAt(pid), pid)
+                found.Push(hwnd)
+        }
+    DetectHiddenWindows hidden
+    return found
+}
+
+; 다른 Keystamp 를 끈다. 주 창에 닫으라고 알리면 그 스크립트가 스스로 끝난다. 3초 안에 끝나지 않으면 그대로 둔다.
+CloseCopies(list) {
+    hidden := A_DetectHiddenWindows
+    DetectHiddenWindows true
+    for hwnd in list
+        try {
+            pid := WinGetPID(hwnd)
+            PostMessage 0x10, 0, 0, , hwnd
+            ProcessWaitClose pid, 3
+        }
+    DetectHiddenWindows hidden
+}
 
 ; 화면 언어. 윈도우 표시 언어가 한국어이면 한국어, 아니면 영어. 설정 파일에 Lang=ko 나 Lang=en 을 적으면 그쪽을 따른다.
 Lang := Conf("Lang")
@@ -131,6 +217,8 @@ Texts := Map(
     "autoOff", ["윈도우를 켤 때 자동으로 켜지 않습니다.", "It will not start when Windows starts."],
     "autoWin", ["윈도우 설정에서 꺼 두었습니다. 설정 > 앱 > 시작 앱에서 Keystamp를 켜 주세요.",
         "It is turned off in Windows. Turn Keystamp on in Settings > Apps > Startup."],
+    "autoPolicy", ["조직 정책으로 정해져 있어 여기서 바꿀 수 없습니다.", "Your organization's policy sets this. It cannot be changed here."],
+    "autoFail", ["자동으로 켜기 설정을 바꾸지 못했습니다.", "Could not change the startup setting."],
     "noteAdmin", ["관리자 권한으로 켠 프로그램 안에서는 써지지 않습니다. 윈도우가 막기 때문입니다.",
         "It cannot type into programs that run as administrator. Windows blocks this."],
     "noteAccount", ["내용은 이 윈도우 계정에서만 풀리게 암호화해 저장합니다. PC를 바꾸거나 윈도우를 다시 설치하면 다시 넣어야 합니다.",
@@ -161,14 +249,29 @@ TrigDown := false   ; 그 키를 지금 누르고 있는가
 TrigAt := 0         ; 그 키를 누르기 시작한 때
 TrigSeen := 0       ; 그 키의 신호를 마지막으로 받은 때
 TrigUsed := false   ; 누르고 있는 동안 내용을 썼는가
+Lifted := false     ; 내용을 쓰는 동안 Ctrl 같은 고른 키를 우리가 잠깐 뗀 상태로 만들어 두었는가
+Pressed := false    ; 다른 프로그램이 눌러 준 그 키를, 내용을 쓴 뒤 우리가 다시 누른 상태로 만들어 두었는가 (그 키의 뗌을 받을 때까지)
+Marked := false     ; 고른 키를 DownR 로 되돌려서, AutoHotkey 가 그 키를 눌러 둔 키로 기억하고 있을 수 있는가
 KeyDropped := false ; 저장돼 있던 누르고 있을 키를 이제 쓸 수 없어 풀었는가
 Holding := Map()    ; 내용을 쓴 뒤 아직 떼지 않은 키 → 그 키의 신호를 마지막으로 받은 때
-Pending := ""       ; 길게 누르는지 기다리는 중인 키
+Pending := ""       ; 길게 누르는지 기다리는 중인 키. 길게 눌러 내용을 쓴 뒤에는 뗄 때까지 그대로 둔다
 PendSeen := 0       ; 그 키의 신호를 마지막으로 받은 때
-Waiter := 0         ; 기다리는 중에 그 키를 떼면 부를 함수
+PendLong := false   ; 길게 누른 것으로 정해져 내용을 썼는가 (아직 떼지 않음)
+PendUp := false     ; 그 키를 뗀 신호가 이미 왔는가 (KeyUp 이 아직 처리하지 않았더라도)
+PendId := 0         ; 기다리기를 시작할 때마다 하나씩 올라가는 번호. 같은 키를 다시 눌러 새로 기다리는 것을 가려낸다
+PendKey := ""       ; 기다리기를 시작할 때 그 키가 키보드로 직접 누른 것으로 보였으면 그 이름. 다른 프로그램이 보낸 키는 그렇게 보이지 않아 ""
+PendWin := 0        ; 기다리기를 시작할 때 앞에 있던 창
+Grab := 0           ; 기다리는 동안과 그 직후에 다른 키를 받아 두는 InputHook. 받아 두지 않을 때는 0
+GrabStop := 0       ; 받아 두기를 끝내라고 한 때. 끝났다는 알림(GrabEnd)이 오지 않는 경우를 가려낸다
+Picker := 0         ; 설정 창에서 키를 고르는 중이면, 그 고르기를 그만두게 하는 함수
+Held := Map()       ; 받아 둔 것을 다시 보내며 우리가 눌러 둔 Ctrl, Shift 같은 키 (키보드로 직접 누르고 있던 것만)
+Caught := Map()     ; 누름을 받아 둔(막은) 키 → true. 그런 키는 뗌도 우리가 다시 보낸다
+Buf := []           ; 길게 누른 것인지 정해지기 전에 받아 둔 키 신호. 정해지면 순서대로 다시 보낸다
+PacketNext := false ; 방금 받은 누름이 글자를 직접 보내는 신호(VK_PACKET)여서, 곧 이어 올 글자를 기다리는가
 Passing := Map()    ; 가로채지 않고 통과시킨 뒤 아직 눌려 있는 키 → 그 키의 신호를 마지막으로 받은 때
 LastChar := 0       ; 마지막으로 글자를 친 때
 Paused := false     ; 잠시 꺼 두었는가
+AltGrSeen := Map()  ; 자판 → 그 자판에 AltGr 이 있는가 (HasAltGr 이 한 번 알아본 것)
 
 Typing := InputHook("V L0 I1")
 Typing.KeyOpt("{All}", "N")
@@ -190,6 +293,15 @@ A_TrayMenu.Add T("trayPause"), TogglePause
 A_TrayMenu.Add T("trayExit"), (*) => ExitApp()
 A_TrayMenu.Default := T("traySet")
 A_TrayMenu.ClickCount := 1             ; 트레이 그림을 한 번만 눌러도 설정 창이 열린다
+OnMessage 0x211, MenuOpens             ; 이 프로그램의 메뉴가 열리기 시작할 때 (WM_ENTERMENULOOP)
+
+; 잠시 꺼 둔 상태는 업데이트 때문에 다시 켜졌을 때만 되살린다. 직접 켜거나 윈도우를 켤 때는 늘 켜진 상태로 시작한다.
+if Conf("Paused") = "1" {
+    if Resume
+        TogglePause()
+    else
+        SetConf("Paused", "0")
+}
 
 if !Background      ; 직접 켰으면 설정 창을 연다. 이미 켜져 있을 때 다시 켜도 설정 창이 열린다
     ShowEntry()
@@ -197,8 +309,13 @@ if !Background      ; 직접 켰으면 설정 창을 연다. 이미 켜져 있�
 ; 잠시 끄기와 다시 켜기
 TogglePause(*) {
     global Paused, TrigDown
+    Critical
+    if Pending != "" && !PendLong      ; 길게 누르는지 기다리던 키가 있으면 짧게 친 것으로 마무리한다
+        Decide(false)
+    EndHold()
     Paused := !Paused
     Suspend Paused
+    SetConf("Paused", Paused ? "1" : "0")
     TrigDown := false
     Holding.Clear()
     if Paused
@@ -225,7 +342,7 @@ StartDisabled() {
 SetAutoStart(on) {
     if Packaged {
         done := SetTask(on)
-        IniWrite done ? "1" : "0", IniPath, "General", "AutoStart"
+        SetConf("AutoStart", done ? "1" : "0")
         return done
     }
     try FileDelete StartLink
@@ -236,9 +353,12 @@ SetAutoStart(on) {
             try RegDelete StartApproved, AppId ".lnk"    ; 윈도우 쪽에서 꺼 둔 표시가 있으면 지운다
     }
     done := !!FileExist(StartLink)
-    IniWrite done ? "1" : "0", IniPath, "General", "AutoStart"
+    SetConf("AutoStart", done ? "1" : "0")
     return done
 }
+
+; 설정 창의 체크 칸에 보여 줄 지금 상태: 윈도우를 켤 때 실제로 켜지는가
+AutoStartOn() => Packaged ? TaskOn() : Conf("AutoStart") = "1" && !!FileExist(StartLink) && !StartDisabled()
 
 ; 처음 켰을 때는 자동으로 켜기를 켜 둔다. 켜 둔 뒤 프로그램을 옮겼으면 바로 가기를 새 위치로 고친다.
 ; 쓰는 사람이 바로 가기를 직접 지웠으면 끈 것으로 본다.
@@ -251,16 +371,18 @@ KeepStartLink() {
     if state != "1"
         return
     if !FileExist(StartLink) {
-        IniWrite "0", IniPath, "General", "AutoStart"
+        SetConf("AutoStart", "0")
         return
     }
     want := StartTarget(), target := "", args := ""
     try FileGetShortcut StartLink, &target, , &args
     if target != want[1] || args != want[2] {
         off := StartDisabled()         ; 바로 가기만 새 위치로 고치고, 윈도우 쪽에서 꺼 둔 것은 그대로 둔다
-        saved := off ? RegRead(StartApproved, AppId ".lnk") : ""
-        SetAutoStart(true)
+        saved := ""
         if off
+            try saved := RegRead(StartApproved, AppId ".lnk")
+        SetAutoStart(true)
+        if saved != ""
             try RegWrite saved, "REG_BINARY", StartApproved, AppId ".lnk"
     }
 }
@@ -323,14 +445,17 @@ StartTask() {
     return RtWait(op, "Ptr")
 }
 
-; 시작 작업이 켜져 있는가 (2 = 켜짐, 4 = 조직 정책으로 켜짐)
-TaskOn() {
+; 시작 작업의 상태 (0 = 꺼짐, 1 = 윈도우 설정에서 끔, 2 = 켜짐, 3 = 조직 정책으로 꺼짐, 4 = 조직 정책으로 켜짐). 알 수 없으면 -1
+TaskState() {
     try {
         ComCall(8, StartTask(), "Int*", &state := 0)
-        return state = 2 || state = 4
+        return state
     }
-    return false
+    return -1
 }
+
+; 시작 작업이 켜져 있는가
+TaskOn() => (state := TaskState()) = 2 || state = 4
 
 ; 시작 작업을 켜거나 끈다. 실제로 된 상태(true/false)를 돌려준다.
 ; 윈도우 설정의 '시작 앱'에서 꺼 둔 것은 프로그램이 다시 켤 수 없다. 그때는 false 가 돌아온다.
@@ -366,7 +491,7 @@ KeyName(vk, sc) {
 
 ; 글자, 숫자, 기호, 스페이스처럼 글을 치는 키인가 (숫자판 포함). 이런 키는 누르고 있을 키로 쓰지 못한다.
 TypesText(vk, sc) => vk = 0x20 || (vk >= 0x30 && vk <= 0x39) || (vk >= 0x41 && vk <= 0x5A) || (vk >= 0x60 && vk <= 0x6F)
-    || (vk >= 0xBA && vk <= 0xC0) || (vk >= 0xDB && vk <= 0xDF) || vk = 0xE2 || (sc >= 0x47 && sc <= 0x53) || sc = 0x37
+    || (vk >= 0xBA && vk <= 0xC2) || (vk >= 0xDB && vk <= 0xDF) || vk = 0xE2 || (sc >= 0x47 && sc <= 0x53) || sc = 0x37
 
 IsModifier(vk) => (vk >= 0x10 && vk <= 0x12) || (vk >= 0xA0 && vk <= 0xA5) || vk = 0x5B || vk = 0x5C
 
@@ -396,25 +521,20 @@ LoadItems() {
 ; 누름에는 두 조건을 걸며, 먼저 만든 쪽(고른 키+이 키)이 앞선다.
 ; 뗌은 조건 없이 늘 지켜본다. 누름을 가로챈 뒤에 뗌을 지켜보기 시작하면, 그 사이에 뗀 신호를 놓친다.
 ; 뗌 쪽은 ~ 를 붙여 그 키의 평소 기능을 막지 않는다.
+; 부를 함수와 켬/끔을 매번 함께 준다. 이 키가 전에 누르고 있을 키였으면 같은 이름의 단축키가 꺼진 채 남아 있고
+; 부를 함수도 그때 것이어서, 하나라도 빼면 뗀 신호를 받지 못한다.
 Watch(sc, on := true) {
     static made := Map()
     if !on && !made.Has(sc)
         return
+    state := on ? "On" : "Off"
     HotIf Ready
-    if made.Has(sc)
-        Hotkey "*" sc, on ? "On" : "Off"
-    else
-        Hotkey "*" sc, OnCombo.Bind(sc)
+    Hotkey "*" sc, OnCombo.Bind(sc), state " T2"   ; T2: 써 넣는 중에 같은 키를 한 번 더 누른 것도 받는다 (Restore 가 줄에 선 알림을 처리할 때)
     HotIf CanHold
-    if made.Has(sc)
-        Hotkey "*" sc, on ? "On" : "Off"
-    else
-        Hotkey "*" sc, OnLetter.Bind(sc)
+    Hotkey "*" sc, OnLetter.Bind(sc), state
+    HotIf SawUp
+    Hotkey "~*" sc " up", KeyUp.Bind(sc), state
     HotIf
-    if made.Has(sc)
-        Hotkey "~*" sc " up", on ? "On" : "Off"
-    else
-        Hotkey "~*" sc " up", KeyUp.Bind(sc)
     made[sc] := true
 }
 
@@ -429,7 +549,7 @@ TriggerProblem(vk, sc) {
 
 ; 누르고 있을 키를 정한다. 쓸 수 없는 값이면 아무것도 바꾸지 않고 false 를 돌려준다.
 SetTrigger(spec, save := true) {
-    global Trigger, TrigHot, TrigVK, TrigSC, TrigKeys, TrigMod, TrigName, TrigMask, TrigDown, KeyDropped
+    global Trigger, TrigHot, TrigVK, TrigSC, TrigKeys, TrigMod, TrigName, TrigMask, TrigDown, KeyDropped, Pressed, Marked
     static mods := Map(0xA0, "LShift", 0xA1, "RShift", 0xA2, "LControl", 0xA3, "RControl",
         0xA4, "LAlt", 0xA5, "RAlt", 0x5B, "LWin", 0x5C, "RWin")
     if !RegExMatch(spec, "i)^vk([0-9a-f]{1,2})sc([0-9a-f]{1,3})$", &m)
@@ -442,6 +562,7 @@ SetTrigger(spec, save := true) {
     for name in TrigKeys
         Hotkey name, "Off"
     Trigger := Format("vk{:02X}sc{:03X}", vk, sc), TrigHot := hot, TrigVK := vk, TrigSC := sc, TrigDown := false
+    Pressed := false, Marked := false
     TrigMod := mods.Has(vk), TrigName := TrigMod ? mods[vk] : ""
     TrigMask := vk = 0x5B || vk = 0x5C || vk = 0xA4 || vk = 0xA5
     ; Ctrl 같은 키는 원래 기능을 살려 둔 채(~) 누름과 뗌만 지켜본다. 그 밖의 키는 직접 잡아 둔다.
@@ -451,7 +572,7 @@ SetTrigger(spec, save := true) {
     Hotkey key " up", TriggerUp, "On"
     KeyDropped := false
     if save
-        IniWrite Trigger, IniPath, "General", "Key"
+        SetConf("Key", Trigger)
     return true
 }
 
@@ -471,15 +592,25 @@ Hint() {
 
 ; 고른 키의 누름과 뗌. Ctrl 같은 키가 아니면 누르고 있는 동안 그 키의 원래 기능이 나가지 않는다.
 TriggerDown(*) {
-    global TrigDown, TrigAt, TrigSeen, TrigUsed
+    global TrigDown, TrigAt, TrigSeen, TrigUsed, Pressed
+    ; 길게 누르는지 기다리던 키가 있으면 먼저 누른 그 키부터 짧게 친 것으로 보낸다. Ctrl 같은 키가 아닌 고른 키는
+    ; 우리가 직접 잡아 두어서 받아 두는 쪽(Grab)에 보이지 않으므로, 여기서 챙기지 않으면 순서가 뒤바뀐다.
+    if !TrigMod && Pending != "" && !PendLong {
+        Critical
+        Decide(false)
+    }
     fresh := !TrigDown || A_TickCount - TrigSeen > StaleMs
     TrigSeen := A_TickCount
     if fresh
-        TrigDown := true, TrigAt := A_TickCount, TrigUsed := false
+        TrigDown := true, TrigAt := A_TickCount, TrigUsed := false, Pressed := false
 }
 
 TriggerUp(*) {
-    global TrigDown
+    global TrigDown, Pressed
+    if Pressed || Marked {
+        Pressed := false
+        SetTimer Unstick, -60          ; 윈도우가 아는 키 상태는 뗀 직후에 아직 바뀌지 않았을 수 있다. 조금 뒤에 본다
+    }
     if !TrigDown
         return
     TrigDown := false
@@ -489,16 +620,55 @@ TriggerUp(*) {
 
 TriggerHeld() {
     global TrigDown, TrigSeen
-    if TrigDown && A_TickCount - TrigSeen > StaleMs {
+    if !TrigDown
+        return false
+    if A_TickCount - TrigSeen > StaleMs {
         ; 신호가 오래 없었다. Ctrl 같은 키는 다른 키를 눌렀다 떼면 반복 신호가 끊기므로, 실제로 누르고 있는지 본다.
-        ; 키보드에서 받은 상태와 윈도우가 아는 상태가 둘 다 '눌림'일 때만 누르는 중으로 본다.
-        ; (화면 잠금이나 관리자 창에서 뗀 신호는 한쪽에만 남는다.) 그 밖에는 뗀 신호를 놓친 것으로 본다.
+        ; 키보드에서 받은 상태와 윈도우가 아는 상태가 둘 다 '눌림'일 때만 누르는 중으로 본다. 그 밖에는 뗀 신호를 놓친 것으로 본다.
         if TrigMod && GetKeyState(TrigName, "P") && GetKeyState(TrigName)
             TrigSeen := A_TickCount
         else
             TrigDown := false
     }
-    return TrigDown
+    if !TrigDown
+        return false
+    ; Ctrl 같은 키는 윈도우가 아는 상태도 본다. 관리자 창이나 잠금 화면에서 떼면 뗀 신호가 오지 않는데, 윈도우는 뗀 것으로 안다.
+    ; 그때 넣어 둔 키만 눌러도 내용이 써지는 일을 막는다. 방금(GraceMs 안에) 누른 것은 윈도우에 아직 반영되지 않았을 수 있어 그대로 믿고,
+    ; 내용을 쓰느라 우리가 잠깐 떼어 둔 동안도 빼고 본다. 다른 프로그램이 잠깐 떼어 둔 것일 수도 있으므로 누름 표시는 지우지 않는다.
+    if TrigMod && !Lifted && A_TickCount - TrigSeen > GraceMs && !GetKeyState(TrigName)
+        return false
+    ; AltGr 을 누르면 윈도우가 왼쪽 Ctrl 누름을 끼워 넣는다. 그것은 왼쪽 Ctrl 을 누르고 있는 것이 아니다.
+    if TrigVK = 0xA2 && GetKeyState("RAlt", "P") && HasAltGr()
+        return false
+    return true
+}
+
+; 지금 앞에 있는 창이 쓰는 자판. 알 수 없으면(콘솔 창 등) 이 프로그램의 자판
+ActiveLayout() {
+    layout := 0
+    try {
+        thread := DllCall("GetWindowThreadProcessId", "Ptr", WinExist("A"), "Ptr", 0, "UInt")
+        layout := DllCall("GetKeyboardLayout", "UInt", thread, "Ptr")
+    }
+    return layout || DllCall("GetKeyboardLayout", "UInt", 0, "Ptr")
+}
+
+; 지금 앞에 있는 창의 자판에 AltGr 이 있는가 (독일어, 프랑스어, 미국 국제 자판 등).
+; Ctrl+Alt 로만 칠 수 있는 글자가 하나라도 있으면 AltGr 이 있는 자판이다. 자판마다 한 번만 알아본다 (AltGrSeen).
+HasAltGr() {
+    layout := ActiveLayout()
+    if AltGrSeen.Has(layout)
+        return AltGrSeen[layout]
+    found := false
+    try loop 0x161 {
+        ch := A_Index = 1 ? 0x20AC : 0x1E + A_Index     ; 유로 기호, 그리고 0x20 부터 0x17F 까지
+        key := DllCall("VkKeyScanExW", "UShort", ch, "Ptr", layout, "Short")
+        if key != -1 && ((key >> 8) & 6) = 6 {
+            found := true
+            break
+        }
+    }
+    return AltGrSeen[layout] := found
 }
 
 ; 내용을 넣어 둔 키를 가로챌 때: 고른 키를 누르고 있거나, 내용을 쓴 그 키를 아직 떼지 않았을 때
@@ -508,32 +678,131 @@ Ready(name) {
         Holding[sc] := A_TickCount     ; 누르고 있는 동안 오는 반복 신호. 계속 막아 둔다
         return true
     }
-    return TriggerHeld() && sc != Pending
+    if InMenu()
+        return false
+    return TriggerHeld() && (sc != Pending || PendUp)  ; 기다리는 키의 반복 신호는 길게 누르기 쪽에 둔다. 뗐다가 다시 누른 것은 새 누름이다
+}
+
+; 이 프로그램의 메뉴가 열린다. 메뉴가 열려 있는 동안에는 AutoHotkey 가 키 알림과 타이머를 처리하지 않는다.
+; 길게 누르는지 기다리던 키는 쓰지도 보내지도 않고 뗄 때까지 막아만 둔다 (보내면 메뉴의 항목을 고르는 글자가 된다).
+; 받아 두기는 끝낸다 (안 그러면 메뉴가 닫힐 때까지 자판이 막힌다).
+MenuOpens(*) {
+    global PendLong, PendSeen, Buf
+    Critical
+    if Pending != "" && !PendLong {
+        SetTimer HoldDue, 0
+        PendLong := true, PendSeen := A_TickCount, Buf := []
+        SetTimer HoldGone, 100
+    }
+    if hook := Grab {
+        StopGrab()
+        hook.Stop()
+    }
+    if Held.Count
+        SetTimer Settle, -1            ; 받아 둔 뗌 신호는 버려졌다. 눌러 둔 Shift 같은 키를 메뉴가 닫히는 대로 바로잡는다
+    if Picker
+        Picker()                       ; 키를 고르는 중이었으면 그만둔다 (안 그러면 메뉴에서 키가 듣지 않는다)
+}
+
+; 이 프로그램의 메뉴(트레이 메뉴, 설정 창의 창 메뉴)가 열려 있는가. 그동안에는 AutoHotkey 가 키 알림과 타이머를 처리하지 않아서,
+; 키를 가로채면 뗌도 다른 키도 받지 못한 채 메뉴가 닫힐 때까지 자판이 막힌다. 그래서 그동안에는 가로채지 않는다.
+InMenu() {
+    static info := Buffer(72, 0)       ; GUITHREADINFO
+    NumPut("UInt", 72, info)
+    return DllCall("GetGUIThreadInfo", "UInt", DllCall("GetCurrentThreadId", "UInt"), "Ptr", info)
+        && (NumGet(info, 4, "UInt") & 0x1C) != 0   ; 메뉴, 창 메뉴, 팝업 메뉴
 }
 
 OnCombo(sc, *) {
-    global TrigUsed, TrigSeen
+    global TrigUsed, TrigSeen, Lifted, Pressed
+    Critical                           ; 써 넣는 동안 오는 다음 키는 줄 세워 둔다 (먼저 누른 키의 내용이 먼저 나간다)
     if Holding.Has(sc) || !Items.Has(sc)
         return                         ; 누르고 있는 동안 오는 반복 신호는 버린다
+    if Pending != "" && !PendLong      ; 길게 누르는지 기다리던 다른 키가 있으면, 먼저 누른 그 키부터 짧게 친 것으로 보낸다
+        Decide(false)
     Holding[sc] := A_TickCount
     TrigUsed := true, TrigSeen := A_TickCount
     SetTimer Sweep, 300
     Mask()
     lift := TrigMod && GetKeyState(TrigName)
-    if lift                            ; Ctrl 을 누른 채 치던 한글을 확정하면 그 글자를 버리는 프로그램이 있어, 먼저 뗀 상태로 만든다
+    real := lift && GetKeyState(TrigName, "P")     ; 키보드로 직접 누르고 있는가. 다른 프로그램이 대신 눌러 준 키는 그렇게 보이지 않는다
+    was := Lifted                      ; 써 넣는 중에 줄에 서 있던 다른 누름이 그 안에서 불릴 수 있다 (Restore). 바깥에서 떼어 둔 표시를 지우지 않게 적어 둔다
+    if lift {                          ; Ctrl 을 누른 채 치던 한글을 확정하면 그 글자를 버리는 프로그램이 있어, 먼저 뗀 상태로 만든다
+        Lifted := true
         Send "{Blind}{" TrigName " up}"
-    TypeItem(Items[sc])
-    if lift && GetKeyState(TrigName, "P")
-        Send "{Blind}{" TrigName " down}"
-    Mask()
+    }
+    try
+        TypeItem(Items[sc])
+    finally {
+        ; 긴 글을 쓰는 동안에는 반복 신호를 처리하지 못해, 누르고 있는 키의 표시가 오래된 것으로 보인다. 지금 것으로 고쳐 둔다.
+        ; 안 그러면 Sweep 이 그 표시를 지우고, 줄에 서 있던 반복 신호가 새로 누른 것으로 읽혀 내용이 한 번 더 써진다.
+        for key in Holding.Clone()
+            Holding[key] := A_TickCount
+        if lift
+            Restore(real)
+        Lifted := was
+        Mask()
+    }
+}
+
+; 내용을 쓰느라 떼어 둔 고른 키를, 아직 누르고 있으면 누른 상태로 되돌린다. DownR 은 '쓰는 사람이 누르고 있는 것'으로
+; 되돌리는 방식이다 (그냥 down 으로 보내면 AutoHotkey 가 스크립트가 일부러 눌러 둔 키로 기억한다).
+Restore(real) {
+    global Pressed, Marked
+    if real {
+        ; 키보드로 직접 누른 키: 지금 누르고 있는지를 본다. 되돌리는 바로 그 순간에 손을 뗐다면 뗀 신호가 먼저 가서
+        ; 누른 채로 남으므로, 되돌린 뒤에 한 번 더 보고 뗀다.
+        if !GetKeyState(TrigName, "P")
+            return
+        Send "{Blind}{" TrigName " DownR}"
+        if !GetKeyState(TrigName, "P")
+            Send "{Blind}{" TrigName " up}"
+        else
+            Marked := true             ; AutoHotkey 가 이 키를 '눌러 둔 키'로 기억한다. 뗀 뒤에 그 기억을 지운다 (Unstick)
+        return
+    }
+    ; 다른 프로그램이 눌러 준 키: 뗀 신호를 받았는지로 본다. 써 넣는 동안 온 뗀 신호는 아직 줄에 서 있으므로 먼저 처리하게 한다.
+    Critical "Off"
+    Sleep -1
+    Critical
+    if !TrigDown
+        return
+    Send "{Blind}{" TrigName " DownR}"
+    Pressed := true                    ; 되돌리는 순간에 뗐을 수도 있다. 이 뒤에 오는 뗌에서 한 번 더 확인한다 (TriggerUp, Unstick)
+    Marked := true
+}
+
+; 고른 키(Ctrl 같은 키)를 뗀 조금 뒤에 불린다. 두 가지를 바로잡는다.
+;  - 다른 프로그램이 눌러 준 키를 우리가 되돌린 바로 그 순간에 그 프로그램이 뗐다면 누른 채로 남는다. 그때 뗀다.
+;  - AutoHotkey 는 DownR 로 누른 키를 '눌러 둔 키'로 기억했다가, 글을 써 넣은 뒤 그 키를 다시 눌러 놓는다. 손을 뗀 뒤에도
+;    그 기억이 남아 있으면, 나중에 길게 눌러 내용을 쓰는 동안 뗀 키가 눌린 채로 남는다. 그래서 뗀 뒤에 그 기억을 지운다.
+Unstick() {
+    global Marked
+    ; 줄에 서 있는 누름 신호가 있으면 먼저 처리한다 (다시 누른 것이면 건드리지 않는다). 갓 시작한 타이머는 잠깐 동안 다른 알림을
+    ; 받지 않으므로, Critical 을 껐다가 처리하게 한다. 그 뒤로는 끝까지 끼어들지 못하게 한다 (확인과 뒷정리 사이에 새 누름이 끼면 안 된다).
+    Critical "Off"
+    Sleep -1
+    Critical
+    if !TrigMod || TrigDown || GetKeyState(TrigName, "P")
+        return                         ; 다시 눌렀다. 다음에 뗄 때 본다
+    if DllCall("GetAsyncKeyState", "Int", TrigVK, "Short") & 0x8000
+        Send "{Blind}{" TrigName " up}" ; 뗌을 보내면 기억도 함께 지워진다
+    else if Marked
+        Send "{Blind}"                 ; 보내는 키는 없다. AutoHotkey 가 보낼 때마다 그 기억을 지금 눌린 키에 맞춰 지운다
+    Marked := false
 }
 
 ; 내용을 넣어 둔 키를 뗌
 KeyUp(sc, *) {
+    Critical
     if Holding.Has(sc)
         Holding.Delete(sc)
-    if Pending = sc && Waiter
-        Waiter()
+    if Pending = sc {
+        if PendLong
+            EndHold()
+        else
+            Decide(false)
+    }
 }
 
 ; 뗀 신호를 놓친 키를 푼다. 누르고 있는 키는 반복 신호가 계속 오므로, 신호가 끊긴 키만 풀린다.
@@ -549,9 +818,11 @@ Sweep() {
 NoteDown(hook, vk, sc) {
     global LastChar
     Passing[Format("SC{:03X}", sc)] := A_TickCount
-    if vk = 0x20 || (vk >= 0x30 && vk <= 0x5A) || (vk >= 0x60 && vk <= 0x6F) || (vk >= 0xBA && vk <= 0xE2)
+    if IsTyping(vk)
         LastChar := A_TickCount
 }
+
+IsTyping(vk) => vk = 0x20 || (vk >= 0x30 && vk <= 0x5A) || (vk >= 0x60 && vk <= 0x6F) || (vk >= 0xBA && vk <= 0xE2)
 
 NoteUp(hook, vk, sc) {
     key := Format("SC{:03X}", sc)
@@ -564,19 +835,247 @@ CanHold(name) {
     global PendSeen
     sc := SubStr(name, 2)
     if Pending != "" {
-        if sc != Pending
-            return false               ; 다른 키는 그대로 둔다
+        ; 다른 키는 여기서 막지 않는다 (받아 두는 쪽으로 간다). 같은 키라도 뗐다가 다시 누른 것이면 새로 누른 키이다.
+        ; 틈 없이 잇달아 오는 신호에서는 뗀 것을 KeyUp 이 처리하기 전에 다음 누름이 올 수 있어, 뗀 신호가 왔는지(PendUp)로 가린다.
+        if sc != Pending || PendUp
+            return false
         PendSeen := A_TickCount        ; 기다리는 키의 반복 신호. 계속 막아 둔다
         return true
     }
-    if !LongPress
+    if Grab {
+        if Grab.InProgress || A_TickCount - GrabStop < 1000
+            return false               ; 방금 받아 둔 키를 다시 보내는 중이면 타자 중이다
+        StopGrab()                     ; 받아 두기는 끝났는데 끝났다는 알림이 오지 않았다 (그때 메뉴가 열려 있었던 경우 등)
+    }
+    if !LongPress || InMenu()
         return false
     if Passing.Has(sc) && A_TickCount - Passing[sc] < GoneMs
         return false                   ; 타자 중이라 통과시킨 키를 계속 누르고 있을 때 오는 반복 신호
     for key in ["Shift", "Ctrl", "Alt", "LWin", "RWin"]
         if GetKeyState(key)
             return false
-    return A_TickCount - LastChar >= IdleMs && !Excluded()
+    if A_TickCount - LastChar < IdleMs || Excluded()
+        return false
+    BeginHold(sc)
+    return true
+}
+
+; ── 길게 누르기 ──
+; 넣어 둔 키를 누르면 그 누름을 막아 두고, 길게 누르는지(HoldMs) 기다린다.
+;  - 그 전에 떼거나 다른 키를 누르면 짧게 친 것이다. 막아 둔 키를 보내고, 그 사이에 받아 둔 키를 온 순서대로 다시 보낸다.
+;  - 끝까지 누르고 있으면 내용을 쓰고, 뗄 때까지 그 키의 반복 신호를 막는다.
+; 기다리는 동안의 다른 키는 Ctrl, Shift 같은 키까지 모두 받아 두었다가(막았다가) 누름과 뗌을 그대로 다시 보낸다.
+; 다시 보내기를 마친 뒤에도 키 신호가 잠깐(QuietMs) 끊길 때까지는 계속 받아서 보낸다. 다른 프로그램이나 바코드 스캐너가
+; 틈 없이 보내는 글자들이 받아 둔 글자를 앞질러 순서가 바뀌는 일을 막으려는 것이다.
+
+; 기다리기를 시작한다. 그 키의 누름을 막을지 정하는 바로 그 순간(CanHold)에 불려서, 다음 키가 오기 전에 받아 둘 준비가 끝난다.
+BeginHold(sc) {
+    global Pending, PendSeen, PendLong, PendUp, PendId, PendKey, PendWin, Grab, Buf, PacketNext
+    Pending := sc, PendSeen := A_TickCount, PendLong := false, PendUp := false, Buf := [], PacketNext := false
+    PendId += 1, PendKey := PhysName(sc), PendWin := WinExist("A")
+    Caught.Clear()
+    Grab := InputHook("L0 I1")         ; 번마다 새로 만든다. 다시 쓰면 지난번에 막아 둔 키의 표시가 남아 있다
+    Grab.KeyOpt("{All}", "NS")
+    if TrigMod                         ; 누르고 있을 키가 Ctrl 같은 키이면 그 키는 막지 않는다 (함께 누르기가 그 키의 실제 상태를 본다)
+        Grab.KeyOpt(Format("{{}vk{:02X}{}}{{}sc{:03X}{}}", TrigVK, TrigSC), "-S")
+    Grab.OnKeyDown := GrabDown
+    Grab.OnKeyUp := GrabUp
+    Grab.OnChar := GrabChar
+    Grab.OnEnd := GrabEnd
+    Grab.Start()
+    SetTimer HoldDue, -HoldMs
+}
+
+; 단축키가 부르는 자리. 할 일은 CanHold 가 이미 시작해 두었다 (누름을 막는 것만 이 단축키의 몫이다).
+OnLetter(sc, *) {
+}
+
+; 넣어 둔 키의 뗌을 받을 때마다 불린다 (뗌 단축키의 조건 자리). 키 신호가 온 바로 그 순간에 불리므로,
+; 기다리는 키를 뗐다는 것을 여기서 먼저 적어 둔다. 뗌을 실제로 처리하는 KeyUp 은 그 뒤에 차례가 온다.
+SawUp(name) {
+    global PendUp
+    if Pending != "" && InStr(name, Pending)
+        PendUp := true
+    ; 메뉴가 열려 있는 동안에는 KeyUp 이 불리지 않는다. 내용을 쓴 키를 그때 뗐으면 여기서 바로 푼다.
+    if Holding.Count && InMenu()
+        for sc in Holding.Clone()
+            if InStr(name, sc)
+                Holding.Delete(sc)
+    return true
+}
+
+; 그 자리의 키가 지금 키보드로 직접 누르고 있는 것으로 보이면, 그렇게 보이는 이름. 아니면 "".
+; AutoHotkey 는 누른 상태를 키 번호로 적어 두는데, 같은 자리라도 자판과 NumLock 에 따라 키 번호가 달라서 몇 가지 이름으로 물어본다.
+PhysName(sc) {
+    names := [sc]
+    if vk := LayoutVK(Integer("0x" SubStr(sc, 3)))
+        names.Push(Format("vk{:02X}", vk))
+    if Items.Has(sc)
+        names.Push(Format("vk{:02X}", Items[sc].vk))
+    for name in names
+        try if GetKeyState(name, "P")
+            return name
+    return ""
+}
+
+; 길게 누르는 시간이 다 됐다. 끝까지 누르고 있었을 때만 내용을 쓴다.
+HoldDue() {
+    Critical
+    if Pending = "" || PendLong
+        return
+    sc := Pending, id := PendId
+    ; 이 프로그램이 다른 일로 밀려 있었다면, 그 사이에 온 뗌이나 다른 키의 알림이 아직 줄에 서 있다 (타이머가 그보다 먼저 불린다).
+    ; 그 알림들을 먼저 처리하게 한다. 그러고도 같은 기다림이 남아 있을 때만 여기서 정한다.
+    Critical "Off"
+    Sleep -1
+    Critical
+    if Pending != sc || PendId != id || PendLong
+        return
+    ; 뗀 신호가 이미 왔으면 짧게 친 것이다. 뗀 신호를 놓쳤더라도, 키보드로 직접 누른 키가 지금 눌려 있지 않으면 뗀 것이다.
+    ; 그 사이에 앞에 있는 창이 바뀌었으면 내용을 쓰지 않는다 (누르기 시작한 창이 아닌 곳에 써 넣게 된다).
+    up := PendUp || (PendKey != "" && !GetKeyState(PendKey, "P"))
+    if up || WinExist("A") != PendWin {
+        if !up
+            Passing[sc] := A_TickCount  ; 창만 바뀌었고 키는 아직 누르고 있다. 이어서 오는 반복 신호를 새로 길게 누른 것으로 받지 않는다
+        Decide(false)
+    } else
+        Decide(true)
+}
+
+; 길게 누른 것인지(long) 짧게 친 것인지 정하고 그대로 한다
+Decide(long) {
+    global Pending, PendSeen, PendLong, LastChar, Buf
+    Critical                            ; 정해서 보내는 동안에는 다음 신호를 줄 세워 둔다
+    if Pending = "" || PendLong
+        return
+    SetTimer HoldDue, 0
+    sc := Pending
+    if long && Items.Has(sc) {
+        PendLong := true
+        TypeItem(Items[sc])
+        PendSeen := A_TickCount
+        SetTimer HoldGone, 100          ; 뗄 때까지 막아 둔다. 뗀 신호를 놓쳐도 반복 신호가 끊기면 푼다
+    } else {
+        Pending := ""
+        TapKey(sc)                      ; 짧게 친 것 → 그 키의 원래 기능
+        LastChar := A_TickCount
+    }
+    held := Buf, Buf := []
+    for ev in held                      ; 그 사이 받아 둔 키를 순서대로 잇는다
+        Replay(ev)
+    SetTimer GrabQuiet, -QuietMs
+}
+
+; 길게 눌러 내용을 쓴 키를 뗐다 (또는 뗀 신호를 놓친 채 반복 신호가 끊겼다)
+EndHold() {
+    global Pending, PendLong
+    SetTimer HoldGone, 0
+    if PendLong
+        Pending := "", PendLong := false
+}
+
+HoldGone() {
+    Critical
+    ; 뗀 신호가 왔는데 KeyUp 이 불리지 않은 경우도 여기서 푼다 (메뉴가 열려 있는 동안 뗀 경우)
+    if !PendLong || PendUp || A_TickCount - PendSeen >= GoneMs
+        EndHold()
+}
+
+; 받아 둔 키 신호 하나: {vk, sc, down} 또는 글자를 직접 보내는 신호 {text}
+GrabDown(hook, vk, sc) {
+    global PacketNext
+    Critical
+    if vk = 0xE7 {                      ; 글자를 직접 보내는 신호. 무슨 글자인지는 바로 이어서 GrabChar 로 온다
+        PacketNext := true
+        return
+    }
+    PacketNext := false
+    if TrigMod && vk = TrigVK && sc = TrigSC
+        return                          ; 막지 않고 지나가게 둔 키 (누르고 있을 키)
+    Caught[vk "|" sc] := true
+    Feed({vk: vk, sc: sc, down: true})
+}
+
+GrabChar(hook, char) {
+    global PacketNext
+    Critical
+    if !PacketNext
+        return                          ; 보통 키가 만든 글자. 그 키의 누름으로 이미 받았다
+    PacketNext := false
+    Feed({text: char, down: true})
+}
+
+GrabUp(hook, vk, sc) {
+    Critical
+    key := vk "|" sc
+    if !Caught.Has(key)
+        return                          ; 누름을 우리가 막지 않은 키의 뗌은 그대로 지나갔다
+    Caught.Delete(key)
+    Feed({vk: vk, sc: sc, down: false})
+}
+
+Feed(ev) {
+    if Pending != "" && !PendLong {     ; 아직 정해지지 않았다
+        Buf.Push(ev)
+        if ev.down && (ev.HasProp("text") || !IsModifier(ev.vk))
+            Decide(false)               ; 다른 키를 눌렀다 → 먼저 누른 키는 짧게 친 것
+        return
+    }
+    Replay(ev)
+    SetTimer GrabQuiet, -QuietMs
+}
+
+; 받아 둔 키 신호를 그대로 다시 보낸다. Ctrl 같은 키의 누름은 '쓰는 사람이 누르고 있는 것'으로 보낸다 (DownR).
+Replay(ev) {
+    global LastChar
+    if ev.HasProp("text") {
+        SendText ev.text
+        LastChar := A_TickCount
+        return
+    }
+    key := Format("vk{:02X}sc{:03X}", ev.vk, ev.sc)
+    Send "{Blind}{" key (!ev.down ? " up" : IsModifier(ev.vk) ? " DownR" : " down") "}"
+    if IsModifier(ev.vk) {             ; 키보드로 직접 누르고 있던 것은 적어 둔다 (Settle 이 본다)
+        mod := Format("vk{:02X}", ev.vk)
+        if !ev.down
+            Held.Has(mod) ? Held.Delete(mod) : 0
+        else if GetKeyState(mod, "P")
+            Held[mod] := true
+    }
+    ; 다시 보낸 키도 '통과시킨 뒤 아직 눌려 있는 키'이다. 계속 누르고 있어서 오는 반복 신호를 길게 누르기로 받지 않는다.
+    name := Format("SC{:03X}", ev.sc)
+    if ev.down
+        Passing[name] := A_TickCount
+    else if Passing.Has(name)
+        Passing.Delete(name)
+    if ev.down && IsTyping(ev.vk)
+        LastChar := A_TickCount
+}
+
+; 키 신호가 잠깐 끊겼다. 받아 두기를 끝낸다. 끝내기 전에 받은 신호는 모두 처리된 뒤에 GrabEnd 가 불린다.
+GrabQuiet() {
+    global GrabStop
+    Critical
+    if Grab && !(Pending != "" && !PendLong) {
+        GrabStop := A_TickCount
+        Grab.Stop()
+    }
+}
+
+GrabEnd(hook) {
+    Critical
+    if hook != Grab
+        return
+    StopGrab()
+    if Pending != "" && !PendLong       ; 정해지기 전에 받아 두기가 끝났다 (일어나지 않아야 하지만, 막아 둔 키는 보내 준다)
+        Decide(false)
+}
+
+; 받아 두기가 끝났다고 적는다
+StopGrab() {
+    global Grab
+    Grab := 0
+    Caught.Clear()
 }
 
 ; 지금 앞에 있는 프로그램이 길게 누르기를 받지 않을 프로그램인가 (직접 넣어 둔 것, 게임, 전체 화면)
@@ -589,7 +1088,9 @@ Excluded() {
                 return true
         if RegExMatch(WinGetProcessPath(hwnd), Games)
             return true
-        if WinGetStyle(hwnd) & 0xC00000 || WinGetClass(hwnd) ~= "^(Progman|WorkerW)$"
+        ; 제목 줄이 있는 창은 전체 화면이 아니다. 제목 줄은 두 비트가 모두 켜져 있을 때이다
+        ; (테두리만 있는 전체 화면 게임 창은 한 비트만 켜져 있다).
+        if (WinGetStyle(hwnd) & 0xC00000) = 0xC00000 || WinGetClass(hwnd) ~= "^(Progman|WorkerW)$"
             return false
         WinGetPos &x, &y, &w, &h, hwnd
         loop MonitorGetCount() {
@@ -601,43 +1102,25 @@ Excluded() {
     return false
 }
 
-OnLetter(sc, *) {
-    global Pending, PendSeen, Waiter, LastChar
-    released := false
-    wait := InputHook("L0 I1 T" HoldMs / 1000)
-    wait.KeyOpt("{All}", "ES")
-    wait.KeyOpt("{LShift}{RShift}{LCtrl}{RCtrl}{LAlt}{RAlt}{LWin}{RWin}{CapsLock}", "-E -S")
-    Pending := sc, PendSeen := A_TickCount, Waiter := Up
-    wait.Start()
-    wait.Wait()
-    if wait.EndReason = "Timeout" && !released && Items.Has(sc) {
-        TypeItem(Items[sc])
-        PendSeen := A_TickCount
-        while !released && A_TickCount - PendSeen < GoneMs    ; 뗄 때까지 막아 둔다. 뗀 신호를 놓쳐도 반복 신호가 끊기면 푼다
-            Sleep 10
-    } else {
-        TapKey(sc)                      ; 짧게 친 것 → 그 키의 원래 기능
-        if wait.EndReason = "EndKey"    ; 그 사이 누른 다음 키를 순서대로 잇는다
-            Send "{Blind}{" Format("vk{:x}sc{:x}", GetKeyVK(wait.EndKey), GetKeySC(wait.EndKey)) "}"
-        LastChar := A_TickCount
-    }
-    Waiter := 0, Pending := ""
-
-    Up(*) {
-        released := true
-        wait.Stop()
-    }
-}
-
 ; 짧게 친 키를 원래대로 보낸다. 숫자판은 같은 자리가 NumLock 에 따라 두 키로 갈리므로 맞는 쪽을 고른다.
+; 그 밖의 키는 지금 앞에 있는 창의 자판으로 그 자리가 무슨 키인지 알아내 함께 보낸다. 자리 번호만 보내면
+; AutoHotkey 가 이 프로그램의 자판으로 키를 정해서, 창마다 자판이 다를 때(쿼티와 아제르티 등) 다른 글자가 나온다.
 TapKey(sc, numLock := GetKeyState("NumLock", "T")) {
     static pad := Map(0x47, 0x67, 0x48, 0x68, 0x49, 0x69, 0x4B, 0x64, 0x4C, 0x65, 0x4D, 0x66,
         0x4F, 0x61, 0x50, 0x62, 0x51, 0x63, 0x52, 0x60, 0x53, 0x6E)
     n := Integer("0x" SubStr(sc, 3))
     if pad.Has(n) && numLock
         Send "{" Format("vk{:02X}", pad[n]) sc "}"
+    else if (vk := LayoutVK(n)) && IsTyping(vk) && !(vk >= 0x60 && vk <= 0x6F)
+        Send "{" Format("vk{:02X}", vk) sc "}"
     else
-        Send "{" sc "}"
+        Send "{" sc "}"                ; 글자 키가 아니면 자판에 따라 달라지지 않는다. 자리 번호만 보낸다 (Pause 처럼 자리 번호가 특별한 키도 AutoHotkey 가 맞춘다)
+}
+
+; 지금 앞에 있는 창의 자판에서 이 자리(sc)의 키 번호. 알 수 없으면 0
+LayoutVK(n) {
+    try return DllCall("MapVirtualKeyExW", "UInt", n & 0x100 ? 0xE000 | (n & 0xFF) : n, "UInt", 3, "Ptr", ActiveLayout(), "UInt")
+    return 0
 }
 
 ; Windows 키나 Alt 를 뗄 때 시작 메뉴나 메뉴 줄이 열리지 않게 한다
@@ -652,16 +1135,34 @@ TypeItem(item) {
         return ShowEntry(item)
     FinishHangul()
     SendText data.text
+    Settle()
+}
+
+; 받아 둔 것을 다시 보내며 눌러 둔 Ctrl, Shift 같은 키 가운데, 손을 뗐는데도 눌린 채로 남은 것을 뗀다.
+; AutoHotkey 는 DownR 로 누른 키를 글을 써 넣은 뒤 다시 눌러 놓는다. 글자를 한 자씩 천천히 보내는 경우
+; (다른 AutoHotkey 스크립트가 함께 켜져 있을 때)에는 써 넣는 동안 뗀 키까지 다시 눌러 놓으므로, 여기서 바로잡는다.
+Settle() {
+    if Grab || !Held.Count
+        return                         ; 받아 두는 중이면 뗌도 받아 두었다가 순서대로 다시 보낸다
+    for mod in Held.Clone()
+        if !GetKeyState(mod, "P") {
+            Held.Delete(mod)
+            Send "{Blind}{" mod " up}"   ; 이미 떼어져 있어도 뗌을 한 번 더 보내는 것은 아무 일도 하지 않는다
+        }
 }
 
 ; 치던 한글이 내용 뒤로 밀리지 않게 먼저 확정한다 (한글 모드를 잠깐 껐다가 되돌림)
 FinishHangul() {
     try {
         ime := DllCall("imm32\ImmGetDefaultIMEWnd", "Ptr", WinExist("A"), "Ptr")
-        mode := ime ? SendMessage(0x283, 1, 0, , ime) : 0
+        ; 대답이 없는 프로그램을 오래 기다리지 않는다 (기다리는 동안에는 받아 둔 키가 나가지 못한다). 대답이 없으면 그대로 써 넣는다.
+        mode := ime ? SendMessage(0x283, 1, 0, , ime, , , , 300) : 0
         if mode & 1 {
-            SendMessage 0x283, 2, mode & ~1, , ime
-            SendMessage 0x283, 2, mode, , ime
+            ; 끄라는 메시지의 대답을 기다리다 그만두더라도, 되돌리는 메시지는 꼭 보낸다 (끄라는 메시지는 늦게라도 처리될 수 있다)
+            try
+                SendMessage 0x283, 2, mode & ~1, , ime, , , , 300
+            finally
+                SendMessage 0x283, 2, mode, , ime, , , , 300
             Sleep 40
         }
     }
@@ -672,8 +1173,11 @@ FinishHangul() {
 ShowEntry(unread := 0) {
     if !Entry
         BuildEntry()
+    if !Api
+        return                         ; 창을 만드는 중이다 (만드는 도중에 트레이 그림을 누른 경우). 다 만들어지면 뜬다
     if unread
         Api["unread"](unread)
+    Api["auto"]()                      ; 윈도우 설정에서 바꿨을 수 있으므로 보여 줄 때마다 지금 상태로 맞춘다
     Entry.Show()
 }
 
@@ -759,12 +1263,16 @@ BuildEntry() {
     Entry.AddButton("x+10 yp w62 h26", T("exRemove")).OnEvent("Click", DelEx)
     Entry.AddText("xs w340 h1 y+14 BackgroundE5E5EA")
     auto := Entry.AddCheckbox("xs w340 y+12 cDefault", T("auto"))
-    auto.Value := Packaged ? TaskOn() : Conf("AutoStart") = "1" && !!FileExist(StartLink) && !StartDisabled()
+    auto.Value := AutoStartOn()
     auto.OnEvent("Click", AutoClick)
     AutoClick(*) {
         want := auto.Value
         auto.Value := SetAutoStart(want)
-        Say(T(auto.Value ? "autoOn" : Packaged && want ? "autoWin" : "autoOff"))
+        if auto.Value = want
+            return Say(T(want ? "autoOn" : "autoOff"))
+        ; 바뀌지 않았다. 까닭을 알면 그 까닭을 적는다
+        state := Packaged ? TaskState() : -1
+        Say(T(state = 1 ? "autoWin" : state = 3 || state = 4 ? "autoPolicy" : "autoFail"))
     }
     Entry.AddText("xs w340 h1 y+12 BackgroundE5E5EA")
     Entry.SetFont("s9 c767676 w400")
@@ -779,7 +1287,7 @@ BuildEntry() {
     Entry.OnEvent("Escape", (g) => (Reset(), Say(""), g.Hide()))
     Fill()
     ShowEx()
-    Api := Map("unread", Unread, "refresh", Refresh)
+    Api := Map("unread", Unread, "refresh", Refresh, "auto", () => auto.Value := AutoStartOn())
 
     Say(msg) => status.Text := msg
     Saved() => cur ? Items.Get(cur.sc, 0) : 0    ; 고른 키에 이미 넣어 둔 것
@@ -833,13 +1341,13 @@ BuildEntry() {
     }
 
     Save(*) {
-        name := Trim(nameBox.Value), text := Trim(box.Value)
+        name := Trim(nameBox.Value), text := box.Value     ; 내용은 앞뒤 빈칸까지 적은 그대로 저장한다
         if !cur
             return Say(T("needKey"))
         if cur.sc = TrigHot
             return Say(T("trigSave"))
         old := Saved()
-        if text = "" {                 ; 내용을 비워 두면 이름만 바꾼다
+        if Trim(text) = "" {           ; 내용을 비워 두면(빈칸뿐이어도) 이름만 바꾼다
             data := old ? LoadData(old.id) : 0
             if !data {
                 box.Focus()
@@ -877,21 +1385,33 @@ BuildEntry() {
     ; 눌렀다 뗀 키 하나를 받는다. 받으면 [키 번호, 위치 번호], 그만두면 "quit", 두 키를 함께 누르면 "combo",
     ; 10초 동안 신호가 없으면 "none". 뗄 때 정하므로 Alt+Tab 처럼 함께 누르는 키는 고른 키가 되지 않는다.
     Capture(btn) {
+        global Picker
         capturing := true
-        first := 0, quit := false, combo := false, hwnd := Entry.Hwnd
+        first := 0, quit := false, combo := false, altGr := false, hwnd := Entry.Hwnd
         skip := Map()                  ; 고르기를 시작할 때 이미 눌려 있던 키 (단추를 누른 Enter 등)
         for sc, seen in Passing
             if A_TickCount - seen < GoneMs
                 skip[sc] := true
+        if Pending != "" && !PendUp    ; 내용을 쓰느라 막아 둔 키도 아직 누르고 있을 수 있다. 그 키의 반복 신호를 고른 키로 받지 않는다
+            skip[Pending] := true
+        for sc in Holding
+            skip[sc] := true
         btn.Enabled := false, btn.Text := T("pickBusy")
-        Suspend true                   ; 지금 쓰는 키도 다시 고를 수 있게 단축키를 잠시 끈다
-        ih := InputHook("L0 T10")
+        Critical
+        if Pending != "" && !PendLong  ; 길게 누르는지 기다리던 키가 있으면 짧게 친 것으로 마무리한다 (단축키를 끄면 그 키의 뗌을 받지 못한다)
+            Decide(false)
+        EndHold()
+        Suspend true                   ; 지금 쓰는 키도 다시 고를 수 있게 단축키를 잠시 끈다. 끈 다음에야 다른 신호를 받는다 (그 사이에 새 기다림이 시작되지 않게)
+        Critical "Off"
+        ih := InputHook("L0 T10 I1")   ; I1: 이 프로그램이 보낸 키는 받지 않는다
         ih.KeyOpt("{All}", "NS")
         ih.OnKeyDown := Down
         ih.OnKeyUp := Up
         ih.Start()
+        Picker := Cancel
         SetTimer Away, 100
         ih.Wait()
+        Picker := 0
         SetTimer Away, 0
         Suspend Paused
         capturing := false
@@ -899,21 +1419,27 @@ BuildEntry() {
         return quit ? "quit" : combo ? "combo" : first ? first : "none"
 
         Down(hook, vk, sc) {
-            if sc = 0x21D || skip.Has(Format("SC{:03X}", sc))    ; 0x21D 는 AltGr 을 누를 때 윈도우가 끼워 넣는 가짜 Ctrl
+            if vk = 0xE7 || skip.Has(Format("SC{:03X}", sc))     ; 0xE7 은 글자를 직접 보내는 신호이며 키가 아니다
                 return
             if vk = 0x1B
                 quit := true, hook.Stop()
             else if !first
                 first := [vk, sc]
+            else if first[1] = 0xA2 && vk = 0xA5 && HasAltGr()
+                first := [vk, sc], altGr := true     ; AltGr: 윈도우가 왼쪽 Ctrl 누름을 먼저 끼워 넣는다. 그것은 세지 않는다
+            else if altGr && vk = 0xA2
+                return                               ; AltGr 을 누르고 있는 동안 되풀이해 끼어드는 왼쪽 Ctrl
             else if first[1] != vk || first[2] != sc
                 combo := true, hook.Stop()
         }
 
         Up(hook, vk, sc) {
             key := Format("SC{:03X}", sc)
-            if skip.Has(key)
+            if skip.Has(key) {
                 skip.Delete(key)
-            else if first && first[1] = vk && first[2] = sc
+                if Holding.Has(key)    ; 내용을 쓴 키를 고르는 중에 뗐다. 단축키가 꺼져 있어 KeyUp 이 불리지 않으므로 여기서 푼다
+                    Holding.Delete(key)
+            } else if first && first[1] = vk && first[2] = sc
                 hook.Stop()
         }
 
@@ -922,6 +1448,11 @@ BuildEntry() {
         Away() {
             if !WinActive(hwnd)
                 quit := true, ih.Stop()
+        }
+
+        ; 이 프로그램의 메뉴가 열리면 그만둔다 (MenuOpens 가 부른다)
+        Cancel() {
+            quit := true, ih.Stop()
         }
     }
 
@@ -977,7 +1508,7 @@ BuildEntry() {
     SetLong(*) {
         global LongPress
         LongPress := !!long.Value
-        IniWrite LongPress ? "1" : "0", IniPath, "General", "LongPress"
+        SetConf("LongPress", LongPress ? "1" : "0")
         time.Enabled := LongPress
         Refresh()
         Say(T(LongPress ? "longOn" : "longOff"))
@@ -986,7 +1517,7 @@ BuildEntry() {
     SetTime(*) {
         global HoldMs
         HoldMs := Times[time.Value]
-        IniWrite HoldMs, IniPath, "General", "HoldMs"
+        SetConf("HoldMs", HoldMs)
         Say(T("longSet", SecText(HoldMs)))
     }
 
@@ -1008,7 +1539,7 @@ BuildEntry() {
         joined := ""
         for name in Exclude
             joined .= (A_Index > 1 ? "|" : "") name
-        IniWrite joined, IniPath, "General", "Exclude"
+        SetConf("Exclude", joined)
     }
 
     ; 지금 창이 떠 있는 프로그램의 실행 파일 이름으로 고르는 목록을 채운다
@@ -1029,7 +1560,7 @@ BuildEntry() {
     }
 
     AddEx(*) {
-        SplitPath Trim(exBox.Text), &exe
+        SplitPath Trim(exBox.Text, " `t`""), &exe      ; 경로 복사로 붙은 따옴표는 뗀다
         if exe = ""
             return Say(T("exNeed"))
         if !InStr(exe, ".")

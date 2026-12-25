@@ -56,13 +56,14 @@ T_Key(wp, lp, *) {
 }
 
 T_Cmd(wp, lp, *) {
+    global Pending, PendLong, PendUp
     sc := Format("SC{:03X}", lp)
     switch wp {
         case 1:                    ; 10초 동안 아무 키도 오지 않은 것처럼 기다림을 끝낸다
             if T_Hook
                 T_Hook.T_On := false
         case 2:                    ; 지금 상태를 적는다
-            T_Log("State|" A_IsSuspended "|" Items.Count "|" Trigger)
+            T_Log("State|" A_IsSuspended "|" Items.Count "|" Trigger "|" Holding.Count)
         case 3:                    ; 누르고 있을 키를 누른 채 이 자리의 키를 눌렀다 뗀다
             TriggerDown()
             OnCombo(sc, "*" sc)
@@ -72,6 +73,17 @@ T_Cmd(wp, lp, *) {
             Passing[sc] := A_TickCount
         case 5:                    ; 트레이 메뉴의 잠시 끄기
             TogglePause()
+        case 6:                    ; 지금 자판에 AltGr 이 있는 것으로(1), 없는 것으로(0) 해 둔다
+            AltGrSeen[ActiveLayout()] := !!lp
+        case 7:                    ; 이 프로그램의 메뉴가 열린다
+            MenuOpens()
+        case 8:                    ; 이 자리의 키로 내용을 쓴 뒤 아직 누르고 있는 것으로 해 둔다 (함께 누르기)
+            Holding[sc] := A_TickCount
+        case 9:                    ; 이 자리의 키를 길게 눌러 내용을 쓴 뒤 아직 누르고 있는 것으로 해 둔다
+            Pending := sc, PendLong := true, PendUp := false
+        case 10:                   ; 8 로 해 둔 것을 푼다
+            if Holding.Has(sc)
+                Holding.Delete(sc)
     }
     return 1
 }

@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, 'td_drive'); LOG = os.path.join(HERE, 'drive_log.txt'); INC = os.path.join(HERE, 'drive_inc.ahk'); SINK = os.path.join(HERE, 'drive_sink.ahk')
 TXT, TWO = 'fake-CONTENT-123', 'fake-TWO-456'
 CK, HK, DK, TK = (0x97, 0x76), (0x98, 0x6E), (0x99, 0x6D), (0xD8, 0x6C)    # 내용 키, 누르고 있을 키, 둘째 내용 키, '타자'로 세는 키. 실제 키보드에 없는 자리만 쓴다
+RK = (0xA3, 0x11D)                                                          # 오른쪽 Ctrl. Ctrl 같은 키를 누르고 있을 키로 쓰는 경우의 시험에만 쓴다
 u = C.WinDLL('user32', use_last_error=True); k32 = C.WinDLL('kernel32', use_last_error=True)
 u.GetForegroundWindow.restype = W.HWND
 k32.OpenProcess.restype = W.HANDLE
@@ -28,7 +29,7 @@ def send(*evs):
     """(키, 누름) 여러 개를 한 번에 보낸다. 한 번에 보내면 사이에 틈이 없다."""
     arr = (IN * len(evs))()
     for i, (key, down) in enumerate(evs):
-        arr[i].type = 1; arr[i].u.k = KI(key[0], key[1], 0 if down else 2, 0, 0)
+        arr[i].type = 1; arr[i].u.k = KI(key[0], key[1] & 0xFF, (0 if down else 2) | (1 if key[1] & 0x100 else 0), 0, 0)   # 자리 번호가 0x100 이상이면 확장 키
     u.SendInput(len(evs), arr, C.sizeof(IN))
 
 
@@ -65,7 +66,8 @@ def fg_exe():
 pr = None
 
 
-def start(**ini):
+def start(type_ms=0, **ini):
+    """type_ms: 글을 써 넣는 데 걸리는 시간을 흉내 낸다 (그동안 누른 키는 줄을 선다)"""
     global pr
     stop()
     shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
@@ -74,7 +76,8 @@ def start(**ini):
     conf = dict(Key='vk98sc06E', AutoStart='0', Lang='ko'); conf.update(ini)
     open(os.path.join(D, 'settings.ini'), 'w', encoding='utf-16').write('[General]\n' + ''.join('%s=%s\n' % kv for kv in conf.items()))
     if os.path.exists(LOG): os.remove(LOG)
-    pr = subprocess.Popen([exe, '/ErrorStdOut=UTF-8', '/include', INC, script, D, '/background'], env=dict(os.environ, QI_TEST_OUT=LOG))
+    env = dict(os.environ, QI_TEST_OUT=LOG, QI_TEST_TYPE_MS=str(type_ms))
+    pr = subprocess.Popen([exe, '/ErrorStdOut=UTF-8', '/include', INC, script, D, '/background'], env=env)
     time.sleep(1.6)
     return pr.poll() is None
 
@@ -140,7 +143,12 @@ def run(name, act, want, settle=.7, tries=3):
 n_text = lambda g, s=TXT: g.count('SendText|' + s)
 has = lambda g, s: any(x == s for x in g)
 errors = lambda g: [x for x in g if x.startswith('ERROR')]
-TAPC = 'Send|{SC076}'
+# 짧게 친 넣어 둔 키는 그 자리(SC076)의 키로 다시 나간다. 지금 자판이 그 자리에 배정한 키 번호가 있으면 함께 적힌다.
+import re
+is_tap = lambda x, sc='076': re.fullmatch(r'Send\|\{(vk[0-9A-F]{2})?SC%s\}' % sc, x) is not None
+n_tap = lambda g: sum(1 for x in g if is_tap(x))
+again = lambda key: ['Send|{Blind}{vk%02Xsc%03X %s}' % (key[0], key[1], how) for how in ('down', 'up')]    # 받아 둔 키를 다시 보내는 것 (누름, 뗌)
+T_DOWN, T_UP = again(TK)
 
 sink = subprocess.Popen([exe, '/ErrorStdOut=UTF-8', SINK]); time.sleep(1.2)
 try:
@@ -160,26 +168,26 @@ try:
         lambda g: g == ['Send|{Blind}{vk98sc06E}'])
     run('고른 키를 먼저 떼도 한 번만 써지고 그 뒤 키가 막히지 않음',
         lambda: (down(HK), time.sleep(.09), down(CK), time.sleep(.1), up(HK), hold(CK, .7, repeat=0), time.sleep(1.2), tap(CK)),
-        lambda g: n_text(g) == 1 and has(g, TAPC), settle=.8)
+        lambda g: n_text(g) == 1 and n_tap(g) >= 1, settle=.8)
     # --- 길게 누르기
     run('넣어 둔 키만 살짝 길게: 한 번 써지고 키는 통과하지 않음',
         lambda: hold(CK, .45),
         lambda g: g == ['SendText|' + TXT])
     run('짧게 치면 그 키의 원래 기능',
         lambda: tap(CK, .08),
-        lambda g: g == [TAPC])
+        lambda g: len(g) == 1 and is_tap(g[0]))
     run('누름과 뗌이 틈 없이 붙어 와도 짧게 친 것으로 봄 (내용이 써지지 않음)',
         lambda: send((CK, True), (CK, False)),
-        lambda g: g == [TAPC])
+        lambda g: len(g) == 1 and is_tap(g[0]))
     run('붙어 오는 누름과 뗌 세 번: 세 번 다 키로 나가고 내용은 써지지 않음 (짧게 친 직후의 것은 타자로 보고 그대로 통과)',
         lambda: [send((CK, True), (CK, False)) or time.sleep(.5) for _ in range(3)],
-        lambda g: g.count(TAPC) + g.count('Pass|SC076') == 3 and len(g) == 3 and g[0] == TAPC, settle=.9)
+        lambda g: n_tap(g) + g.count('Pass|SC076') == 3 and len(g) == 3 and is_tap(g[0]), settle=.9)
     run('1.5초 눌러도 한 번만',
         lambda: hold(CK, 1.5, repeat=.3),
         lambda g: g == ['SendText|' + TXT])
     run('타자 직후에는 길게 눌러도 써지지 않고, 반복 신호가 와도 그대로 (키는 통과)',
         lambda: (tap(TK, .03), hold(CK, 1.8, repeat=.3)),
-        lambda g: n_text(g) == 0 and g.count('Pass|SC076') > 20 and not has(g, TAPC), settle=.5)
+        lambda g: n_text(g) == 0 and g.count('Pass|SC076') > 20 and n_tap(g) == 0, settle=.5)
     run('그 뒤 쉬었다가 길게 누르면 써짐',
         lambda: hold(CK, .45),
         lambda g: g == ['SendText|' + TXT])
@@ -191,10 +199,23 @@ try:
         lambda g: n_text(g) == 2 and not has(g, 'Pass|SC076'), tries=2)
     run('고른 키와 함께 쓴 뒤 뗀 신호를 놓쳐도 조금 뒤에는 키가 막히지 않음',
         lambda: (down(HK), time.sleep(.09), down(CK), time.sleep(.1), up(HK), time.sleep(3.4), tap(CK, .08)),
-        lambda g: n_text(g) == 1 and has(g, TAPC), tries=2)
+        lambda g: n_text(g) == 1 and n_tap(g) >= 1, tries=2)
     run('다른 키를 겹쳐 쳐도 순서대로 (첫 키 다음에 둘째 키)',
         lambda: (down(CK), time.sleep(.06), down(TK), time.sleep(.05), up(CK), time.sleep(.04), up(TK)),
-        lambda g: g[:1] == [TAPC] and len(g) == 2 and g[1].startswith('Send|{Blind}{vk') and n_text(g) == 0)
+        lambda g: len(g) in (2, 3) and is_tap(g[0]) and g[1] == T_DOWN and g[2:] in ([], [T_UP]) and n_text(g) == 0)
+    # --- 다른 프로그램이나 바코드 스캐너처럼 틈 없이 잇달아 오는 키 (받아 둔 것을 온 순서대로 다시 보내야 한다)
+    run('틈 없이 온 네 신호 (넣어 둔 키 누름, 다른 키 누름과 뗌, 넣어 둔 키 뗌): 순서 그대로, 내용은 써지지 않음',
+        lambda: send((CK, True), (TK, True), (TK, False), (CK, False)),
+        lambda g: len(g) == 3 and is_tap(g[0]) and g[1:] == [T_DOWN, T_UP])
+    run('틈 없이 온 글자 여섯: 넣어 둔 키로 시작해도 빠지거나 뒤바뀌지 않음',
+        lambda: send((CK, True), (CK, False), (TK, True), (TK, False), (DK, True), (DK, False), (TK, True), (TK, False), (CK, True), (CK, False), (TK, True), (TK, False)),
+        lambda g: len(g) == 11 and is_tap(g[0]) and g[1:] == again(TK) + again(DK) + again(TK) + again(CK) + again(TK), settle=.9)
+    run('틈 없이 같은 넣어 둔 키를 두 번: 두 번 다 나감',
+        lambda: send((CK, True), (CK, False), (CK, True), (CK, False)),
+        lambda g: len(g) == 3 and is_tap(g[0]) and g[1:] == again(CK), settle=.9)
+    run('넣어 둔 키 다음에 친 다른 넣어 둔 키를 오래 누르고 있어도 (1초 뒤부터 반복 신호) 그 키의 내용이 써지지 않음',
+        lambda: (down(CK), time.sleep(.05), down(DK), time.sleep(.03), up(CK), time.sleep(1.0), [(down(DK), time.sleep(.04)) for _ in range(10)], up(DK)),
+        lambda g: is_tap(g[0]) and g[1] == again(DK)[0] and g.count('Pass|SC06D') == 10 and n_text(g, TWO) == 0 and n_text(g) == 0, settle=.9)
     # --- 잠시 끄기
     hw = main_window()
     run('잠시 끄면 길게 눌러도 써지지 않고 키가 그대로 통과',
@@ -212,7 +233,7 @@ try:
     start(LongPress='0')
     run('길게 누르기를 끄면 길게 눌러도 써지지 않고 키가 통과',
         lambda: hold(CK, .6),
-        lambda g: n_text(g) == 0 and has(g, 'Pass|SC076') and not has(g, TAPC))
+        lambda g: n_text(g) == 0 and has(g, 'Pass|SC076') and n_tap(g) == 0)
     run('그때도 고른 키와 함께 누르면 써짐',
         lambda: (down(HK), time.sleep(.09), tap(CK, .08), time.sleep(.05), up(HK)),
         lambda g: n_text(g) == 1)
@@ -220,7 +241,7 @@ try:
     start(HoldMs='600')
     run('시간을 0.6초로 두면 0.45초는 짧게 친 것',
         lambda: hold(CK, .45),
-        lambda g: g == [TAPC])
+        lambda g: len(g) == 1 and is_tap(g[0]))
     run('0.8초는 길게 누른 것',
         lambda: hold(CK, .8),
         lambda g: g == ['SendText|' + TXT])
@@ -240,8 +261,55 @@ try:
         lambda: hold(CK, .45),
         lambda g: g == ['SendText|' + TXT])
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (설정을 바꾼 뒤)', e, flush=True)
+
+    # --- Ctrl 같은 키를 누르고 있을 키로. 오른쪽 Ctrl 을 다른 프로그램이 보낸 키처럼 넣는다 (다른 키와 함께 누르지 않으면 아무 일도 하지 않는 키).
+    start(Key='vkA3sc11D')
+    LIFT, BACK = 'Mod|{Blind}{RControl up}', 'Mod|{Blind}{RControl DownR}'
+    FORGET = 'Mod|{Blind}'        # Ctrl 을 뗀 뒤, AutoHotkey 가 '눌러 둔 키'로 기억한 것을 지운다 (보내는 키는 없다)
+    ctrl_down = lambda: bool(u.GetAsyncKeyState(0xA3) & 0x8000)
+
+    def released(name):
+        time.sleep(.3); ok = not ctrl_down(); res.append(ok); print('통과' if ok else '실패', name, flush=True)
+
+    run('오른쪽 Ctrl 을 누른 채 넣어 둔 키: 써 넣는 동안만 Ctrl 을 뗀 것으로 해 두었다가 되돌림',
+        lambda: (down(RK), time.sleep(.3), tap(CK, .08), time.sleep(.2), up(RK)),
+        lambda g: g == [LIFT, 'SendText|' + TXT, BACK, FORGET])
+    released('Ctrl 을 떼면 눌린 채로 남지 않음')
+    run('한 번 누른 채 두 키를 차례로: 둘째 키도 써짐',
+        lambda: (down(RK), time.sleep(.3), tap(CK, .08), time.sleep(.3), tap(DK, .08), time.sleep(.2), up(RK)),
+        lambda g: g == [LIFT, 'SendText|' + TXT, BACK, LIFT, 'SendText|' + TWO, BACK, FORGET])
+    released('두 키를 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
+    run('넣어 둔 키보다 Ctrl 을 먼저 떼도 한 번만 써짐',
+        lambda: (down(RK), time.sleep(.3), down(CK), time.sleep(.15), up(RK), time.sleep(.1), up(CK)),
+        lambda g: g == [LIFT, 'SendText|' + TXT, BACK, FORGET])
+    released('Ctrl 을 먼저 뗀 뒤에도 눌린 채로 남지 않음')
+    run('Ctrl 을 누르자마자(0.03초 뒤) 넣어 둔 키를 눌러도 써짐',
+        lambda: (down(RK), time.sleep(.03), tap(CK, .08), time.sleep(.2), up(RK)),
+        lambda g: g == [LIFT, 'SendText|' + TXT, BACK, FORGET])
+    run('Ctrl 없이 넣어 둔 키만 길게 누르면 써짐',
+        lambda: hold(CK, .45),
+        lambda g: g == ['SendText|' + TXT])
+    run('Ctrl 만 눌렀다 떼면 아무것도 보내지 않음',
+        lambda: tap(RK, .08),
+        lambda g: g == [])
+    released('끝난 뒤 Ctrl 이 눌린 채로 남지 않음')
+    e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (Ctrl 을 누르고 있을 키로)', e, flush=True)
+
+    # --- 긴 글을 써 넣는 중에(0.4초 걸리는 것으로 흉내) 같은 키를 한 번 더 누름. 둘째 누름도 써진다
+    start(type_ms=400, Key='vkA3sc11D')
+    run('써 넣는 중에 같은 키를 한 번 더 눌러도 두 번 써짐 (Ctrl 을 다른 프로그램이 눌러 준 경우)',
+        lambda: (down(RK), time.sleep(.3), tap(CK, .06), time.sleep(.1), tap(CK, .06), time.sleep(1.0), up(RK)),
+        lambda g: g == [LIFT, 'SendText|' + TXT, 'SendText|' + TXT, BACK, FORGET], settle=.9)
+    released('두 번 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
+    # --- 아주 긴 글(4초 걸리는 것으로 흉내)을 쓰는 동안 그 키를 누르고 있다가 뗌. 줄에 서 있던 반복 신호로 한 번 더 써지지 않는다
+    start(type_ms=4000, Key='vkA3sc11D')
+    run('아주 긴 글을 쓰는 동안 누르고 있던 키의 반복 신호로 한 번 더 써지지 않음',
+        lambda: (down(RK), time.sleep(.3), hold(CK, 1.0, repeat=.1), time.sleep(3.8), up(RK)),
+        lambda g: g == [LIFT, 'SendText|' + TXT, BACK, FORGET], settle=.9)
+    released('긴 글을 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
+    e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (써 넣는 중에 다시 누름)', e, flush=True)
 finally:
-    for key in (CK, HK, DK, TK): up(key)
+    for key in (CK, HK, DK, TK, RK): up(key)
     time.sleep(.2)
     stop()
     sink.kill()

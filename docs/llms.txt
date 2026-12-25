@@ -1,0 +1,25 @@
+# Keystamp
+
+> Keystamp is a free, open-source (MIT) tool for Windows 10 and 11 (64-bit) that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer (0.35 s by default). There is no list to open and nothing to search.
+
+- Price: free. No account. No network connections, no telemetry.
+- Install: download the zip from GitHub releases, unzip it anywhere and run Keystamp.exe. No installer, no administrator rights. The download is not code-signed.
+- Two ways to type, both active at the same time: (1) hold one key and press another — the user chooses the key to hold, for example Caps Lock, a Windows key, Right Alt or the Menu key; (2) long-press a key that has text — a short tap still types the normal character.
+- Any key can hold text: letters, numbers, function keys, Backspace and so on. The user picks a key by pressing it. Ctrl, Shift, Alt and Windows keys cannot hold text.
+- The key to hold cannot be a letter, number or symbol key or Space. The Fn key cannot be used: Fn is handled inside the keyboard and Windows never sees it.
+- Long press does not delay typing: it only counts when no character was typed for 0.7 s, and it is ignored while Ctrl, Shift, Alt or a Windows key is down. The time can be set from 0.2 s to 1 s, and long press can be turned off.
+- Long press is skipped in full-screen programs, in Steam, Epic and Riot games, and in programs the user lists. Hold-and-press keeps working there.
+- Storage: %LOCALAPPDATA%\Keystamp, one file for each key, encrypted with Windows DPAPI for the Windows account. The files cannot be read on another PC or after Windows is reinstalled.
+- The text is typed as keystrokes. The clipboard is not used. The text for a key is one line.
+- It is a convenience tool, not a password manager: anyone who can use the unlocked Windows session can make it type the saved text.
+- Limits: it cannot type into programs that run as administrator.
+- Languages: English and Korean (follows the Windows display language). Keys are matched by position, so it works in every input language.
+- Built with AutoHotkey v2. Keystamp.exe in the download is the unmodified AutoHotkey program (GNU GPL v2), renamed.
+
+## Links
+
+- [Website](https://ds3owl.github.io/keystamp/): how it works, screenshots, questions and answers
+- [Source and manual](https://github.com/ds3owl/keystamp): README with setup, settings and limits
+- [Download](https://github.com/ds3owl/keystamp/releases/latest): the latest release
+- [Privacy](https://ds3owl.github.io/keystamp/privacy.html): what is kept on the PC; nothing is sent
+- [Author](https://ds3owl.github.io/): ds3owl's other tools

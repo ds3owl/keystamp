@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keystamp — Privacy</title>
+<meta name="description" content="Keystamp keeps your text on your PC, encrypted, and sends nothing anywhere.">
+<link rel="canonical" href="https://ds3owl.github.io/keystamp/privacy.html">
+<link rel="icon" href="media/icon.png">
+<style>
+:root { --bg:#fbfbfd; --ink:#1d1d1f; --muted:#6e6e73; --card:#ffffff; --line:#e5e5ea; --accent:#0a66d6; }
+@media (prefers-color-scheme: dark) { :root { --bg:#07070b; --ink:#f5f5f7; --muted:#a1a1aa; --card:#121219; --line:#26262f; --accent:#6aa8ff; } }
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--bg); color:var(--ink); }
+body { font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif; line-height:1.6; }
+main { max-width:760px; margin:0 auto; padding:18px 16px 60px; }
+a { color:var(--accent); text-decoration:none; }
+.home { font-size:14px; } .home a { color:var(--muted); }
+h1 { font-size:44px; letter-spacing:-.02em; margin:44px 0 0; }
+h2 { font-size:22px; margin:36px 0 6px; }
+.muted { color:var(--muted); margin:6px 0 0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 20px; margin:26px 0 0; }
+code { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:14px; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:1px 5px; }
+li { margin:5px 0; }
+</style>
+</head>
+<body><main>
+<nav class="home"><a href="./">← Keystamp</a></nav>
+<h1>Privacy</h1>
+<p class="muted">Keystamp · last updated 25 December 2026</p>
+
+<div class="card"><b>In short:</b> Keystamp runs on your PC and keeps your text there, encrypted. It makes no network
+connections, so it sends nothing to anyone.</div>
+
+<h2>What stays on your PC</h2>
+<ul>
+<li><b>Your text</b> — in <code>%LOCALAPPDATA%\Keystamp</code>, one file for each key. Each file holds the name you gave
+and the text, encrypted with Windows DPAPI for your Windows account.</li>
+<li><b>Your settings</b> — <code>settings.ini</code> in the same folder: the key to hold, the long-press time, the
+programs where long press is off, and whether Keystamp starts with Windows.</li>
+</ul>
+<p>Keystamp writes no logs and keeps no history of what you type.</p>
+
+<h2>What Keystamp reads on your PC (and never sends)</h2>
+<ul>
+<li><b>Key presses</b> — Keystamp watches the keyboard to notice the key you chose to hold, the keys that have text,
+and how long a key is pressed. It does not record or store the keys you press.</li>
+<li><b>The program in front</b> — its file name and folder, and whether it fills the screen, to skip long press in games and in the
+programs you listed.</li>
+</ul>
+
+<h2>What is sent</h2>
+<p>Nothing. Keystamp has no account, no telemetry, no crash reports and no update check. It does not use the clipboard.</p>
+
+<h2>What the encryption does and does not do</h2>
+<p>The files cannot be read on another PC or from another Windows account. Keystamp is a convenience tool, not a
+password manager: anyone who can use your unlocked Windows session can make it type your saved text, and other programs
+that run under your account can ask Windows to decrypt the files.</p>
+
+<h2>Removing your data</h2>
+<p>Delete a key's text with <b>Delete</b> in the settings window, or delete the folder <code>%LOCALAPPDATA%\Keystamp</code>
+to remove everything.</p>
+
+<h2>Questions</h2>
+<p>Open an issue on <a href="https://github.com/ds3owl/keystamp/issues">GitHub</a>. Keystamp is open source, so you can
+read exactly what it does: <a href="https://github.com/ds3owl/keystamp/blob/main/Keystamp.ahk">Keystamp.ahk</a>.</p>
+</main></body>
+</html>

@@ -46,6 +46,13 @@ Copy-Item -Path (Join-Path $root 'docs\*.png') -Destination (Join-Path $out 'doc
 
 $target = Join-Path $root "dist\Keystamp-$version.zip"
 if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
-[IO.Compression.ZipFile]::CreateFromDirectory($out, $target, [IO.Compression.CompressionLevel]::Optimal, $true)
+# Entry names are written with "/" here. CreateFromDirectory in Windows PowerShell writes "\", which the zip format does not allow.
+$pack = [IO.Compression.ZipFile]::Open($target, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName) {
+        $entry = 'Keystamp/' + $file.FullName.Substring($out.Length + 1).Replace('\', '/')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($pack, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally { $pack.Dispose() }
 "Built $target"
 "SHA-256 " + (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash

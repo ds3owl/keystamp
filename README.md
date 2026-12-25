@@ -15,12 +15,14 @@ Both ways work at the same time. You can turn long press off, and you can change
 
 ## Install
 
-1. Download `Keystamp-x.y.z.zip` from the [Releases](../../releases/latest) page and unzip it anywhere.
-2. Run `Keystamp.exe`. The settings window opens.
+1. Download `Keystamp-Setup-x.y.z.exe` from the [Releases](../../releases/latest) page and run it.
+2. Click **Install**. When the installer finishes, the settings window opens.
 
-Keystamp needs 64-bit Windows 10 or 11. There is no installer, and it does not need administrator rights.
+Keystamp needs 64-bit Windows 10 or 11. The installer does not need administrator rights. It installs Keystamp for your Windows account and adds it to the Start menu.
 
 The download is not code-signed. Windows SmartScreen or your antivirus may show a warning the first time.
+
+**Without installing:** download `Keystamp-x.y.z.zip` from the same page, unzip it anywhere and run `Keystamp.exe`. Use the installed copy or the zip copy, not both at the same time.
 
 ## Set up
 
@@ -64,9 +66,15 @@ Keystamp is a convenience tool, not a password manager. Anyone who can use your 
 
 ## Uninstall
 
+In Windows, open **Settings > Apps > Installed apps** and uninstall **Keystamp**. This stops Keystamp and removes the program, its Start menu entry and its start-with-Windows shortcut.
+
+Your saved text stays in `%LOCALAPPDATA%\Keystamp`. To remove it, delete that folder.
+
+If you use the zip copy:
+
 1. Open the settings window. On the **Settings** tab, turn off **Start when Windows starts**.
 2. Choose **Exit** in the tray menu.
-3. Delete the Keystamp folder. To remove your saved text, also delete `%LOCALAPPDATA%\Keystamp`.
+3. Delete the Keystamp folder.
 
 ## Build and test
 
@@ -75,6 +83,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 The build downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes `dist\Keystamp-x.y.z.zip`.
+
+`build-setup.ps1` builds the installer, `dist\Keystamp-Setup-x.y.z.exe`, from the same files. It needs Inno Setup 6.
 
 `build-msix.ps1` builds the Microsoft Store package from the same files. It needs the Windows SDK.
 
@@ -87,14 +97,16 @@ python tests\desk.py tests\pick_test.py dist\Keystamp\Keystamp.exe dist\Keystamp
 python tests\drive_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\capture_test.py dist\Keystamp\Keystamp.exe dist\Keystamp\Keystamp.ahk
 python tests\store_test.py
+python tests\setup_test.py
 ```
 
 - `gui_test`, `logic_test` and `pick_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
 - `store_test` checks the Microsoft Store package. It needs Developer Mode in Windows. It registers a test package, checks that start at sign-in works through the package, and removes the test package. It does not read or send keys.
+- `setup_test` checks the installer. It builds an installer under a test name, installs it into a test folder, installs it again over a running copy, and uninstalls it. In place of the Keystamp script it installs a stub that does not read keys. It does not touch a Keystamp that you use.
 - `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
 
 ## License
 
 Keystamp is under the MIT License. See [LICENSE](LICENSE).
 
-`Keystamp.exe` in the release zip is the unmodified AutoHotkey v2 program, renamed. AutoHotkey is under the GNU GPL v2. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+`Keystamp.exe` in the downloads is the unmodified AutoHotkey v2 program, renamed. AutoHotkey is under the GNU GPL v2. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

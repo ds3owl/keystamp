@@ -3,7 +3,7 @@
 import html, io, json, os, re
 P = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'index.html')
 s = io.open(P, encoding='utf-8').read()
-sec = re.search(r'<section class="faq">(.*?)</section>', s, re.S).group(1)
+sec = re.search(r'<section class="faq"[^>]*>(.*?)</section>', s, re.S).group(1)
 pairs = re.findall(r'<h3>(.*?)</h3><p>(.*?)</p>', sec, re.S)
 assert len(pairs) == sec.count('<h3>'), '질문마다 <h3>…</h3><p>…</p> 한 줄이어야 함'
 
@@ -16,8 +16,8 @@ def plain(t):
 
 data = {'@context': 'https://schema.org', '@type': 'FAQPage', 'inLanguage': 'en',
         'mainEntity': [{'@type': 'Question', 'name': plain(q), 'acceptedAnswer': {'@type': 'Answer', 'text': plain(a)}} for q, a in pairs]}
-block = '<script type="application/ld+json" id="faq">\n' + json.dumps(data, ensure_ascii=False, indent=2) + '\n</script>'
-old = re.search(r'<script type="application/ld\+json"(?: id="faq")?>\s*\{\s*"@context": "https://schema.org",\s*"@type": "FAQPage".*?</script>', s, re.S)
+block = '<script type="application/ld+json" id="faq-data">\n' + json.dumps(data, ensure_ascii=False, indent=2) + '\n</script>'
+old = re.search(r'<script type="application/ld\+json"(?: id="faq(?:-data)?")?>\s*\{\s*"@context": "https://schema.org",\s*"@type": "FAQPage".*?</script>', s, re.S)
 s = s[:old.start()] + block + s[old.end():]
 io.open(P, 'w', encoding='utf-8', newline='\n').write(s)
 print(len(pairs), 'questions')

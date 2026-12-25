@@ -50,7 +50,7 @@
   "author": { "@type": "Person", "name": "ds3owl", "url": "https://ds3owl.github.io/", "sameAs": [ "https://github.com/ds3owl" ] }
 }
 </script>
-<script type="application/ld+json" id="faq">
+<script type="application/ld+json" id="faq-data">
 {
   "@context": "https://schema.org",
   "@type": "FAQPage",
@@ -77,7 +77,7 @@
       "name": "How do I install it?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Download the zip from GitHub, unzip it anywhere and run Keystamp.exe. It needs 64-bit Windows 10 or 11. The download is not code-signed, so Windows may show Windows protected your PC (More info → Run anyway)."
+        "text": "Download Keystamp-Setup from GitHub and run it. It installs Keystamp for your Windows account and does not need administrator rights. A zip that runs without installing is on the same page. Keystamp needs 64-bit Windows 10 or 11. The downloads are not code-signed, so Windows may show Windows protected your PC (More info → Run anyway)."
       }
     },
     {
@@ -285,16 +285,16 @@ footer { text-align:center; color:var(--muted); font-size:13px; padding:70px 0 4
     <div class="grid facts">
       <div class="tile"><b>Kept on your PC.</b><span>One file for each key, encrypted with Windows DPAPI for your Windows account.</span></div>
       <div class="tile"><b>No clipboard.</b><span>The text is typed as keystrokes. What you copied stays where it was.</span></div>
-      <div class="tile"><b>No installer.</b><span>Unzip and run. No administrator rights. It starts with Windows and waits in the tray.</span></div>
+      <div class="tile"><b>No administrator rights.</b><span>The installer sets it up for your Windows account. It starts with Windows and waits in the tray.</span></div>
       <div class="tile"><b>English and Korean.</b><span>It follows your Windows display language.</span></div>
     </div>
   </section>
 
-  <section class="faq">
+  <section class="faq" id="faq">
     <h2 class="big">Questions</h2>
     <h3>What is Keystamp?</h3><p>A free, open-source tool for Windows that types text you saved on a key. Hold a key you choose and press the key that has the text, or press that key alone a little longer. There is no list to open and nothing to search.</p>
     <h3>How do I type saved text by long-pressing a key on Windows?</h3><p>Run Keystamp, click <i>Choose key</i> under <i>Text for each key</i> and press the key you want. Type the text and click <i>Save</i>. From then on, pressing that key for about 0.35&nbsp;s types the text. A short tap still types the normal character.</p>
-    <h3>How do I install it?</h3><p>Download the zip from <a href="https://github.com/ds3owl/keystamp/releases/latest">GitHub</a>, unzip it anywhere and run <code>Keystamp.exe</code>. It needs 64-bit Windows 10 or 11. The download is not code-signed, so Windows may show <i>Windows protected your PC</i> (<i>More info</i> → <i>Run anyway</i>).</p>
+    <h3>How do I install it?</h3><p>Download <code>Keystamp-Setup</code> from <a href="https://github.com/ds3owl/keystamp/releases/latest">GitHub</a> and run it. It installs Keystamp for your Windows account and does not need administrator rights. A zip that runs without installing is on the same page. Keystamp needs 64-bit Windows 10 or 11. The downloads are not code-signed, so Windows may show <i>Windows protected your PC</i> (<i>More info</i> → <i>Run anyway</i>).</p>
     <h3>Is it free?</h3><p>Yes. Keystamp is free and open source under the MIT License.</p>
     <h3>Does long press slow down my typing?</h3><p>No. A long press only counts when you have not typed a character for 0.7&nbsp;s, and it is ignored while Ctrl, Shift, Alt or a Windows key is down.</p>
     <h3>Can I use the Fn key?</h3><p>No. The Fn key is handled inside the keyboard and Windows never sees it, so no program can use it. Choose another key to hold, such as Caps Lock, a Windows key, Right Alt or the Menu key.</p>

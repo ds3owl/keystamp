@@ -11,7 +11,7 @@ logo are written to `dist\store\` by `tools\store_shots.py` (not committed).
 | Category | Productivity (subcategory: none) — alternative: Utilities & tools |
 | Privacy policy URL | https://ds3owl.github.io/keystamp/privacy.html |
 | Website | https://ds3owl.github.io/keystamp/ |
-| Support contact | https://github.com/ds3owl/keystamp/issues |
+| Support contact | https://ds3owl.github.io/keystamp/#faq |
 | Copyright | Copyright © 2026 ds3owl |
 | Additional license terms | Open source under the MIT License — source: https://github.com/ds3owl/keystamp. Keystamp.exe is the unmodified AutoHotkey v2 program, which is under the GNU GPL v2 — source: https://github.com/AutoHotkey/AutoHotkey |
 | System requirements | Windows 10 version 1809 or later, or Windows 11 (x64) · a keyboard |
@@ -81,6 +81,6 @@ Free and open source (MIT). English and Korean.
 - Pause from the tray menu
 - English and Korean
 
-**Search terms** (max 7): text expander · snippets · hotkey · long press · keyboard shortcut · auto type · typing
+**Search terms** (max 7): text expander · snippets · hotkey · long press · keyboard shortcut · auto type · text shortcut
 
-**What's new**: First release in the Microsoft Store.
+**What's new**: empty (first release).

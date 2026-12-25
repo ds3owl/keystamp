@@ -1,4 +1,4 @@
-# Builds dist\Keystamp-<version>.zip: the script, the icon, the documents and the official AutoHotkey v2 program renamed to Keystamp.exe.
+# Builds dist\Keystamp-without-installer-<version>.zip: the script, the icon, the documents and the official AutoHotkey v2 program renamed to Keystamp.exe.
 # Usage: powershell -ExecutionPolicy Bypass -File build.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -44,7 +44,8 @@ foreach ($name in 'Keystamp.ahk', 'Keystamp.ico', 'README.md', 'LICENSE', 'THIRD
 }
 Copy-Item -Path (Join-Path $root 'docs\*.png') -Destination (Join-Path $out 'docs')
 
-$target = Join-Path $root "dist\Keystamp-$version.zip"
+# GitHub lists release files by name. This name comes after Keystamp-Setup-x.y.z.exe, so the installer is listed first.
+$target = Join-Path $root "dist\Keystamp-without-installer-$version.zip"
 if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
 # Entry names are written with "/" here. CreateFromDirectory in Windows PowerShell writes "\", which the zip format does not allow.
 $pack = [IO.Compression.ZipFile]::Open($target, [IO.Compression.ZipArchiveMode]::Create)

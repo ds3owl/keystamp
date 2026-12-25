@@ -22,7 +22,7 @@ Keystamp needs 64-bit Windows 10 or 11. The installer does not need administrato
 
 The download is not code-signed. Windows SmartScreen or your antivirus may show a warning the first time.
 
-**Without installing:** download `Keystamp-x.y.z.zip` from the same page, unzip it anywhere and run `Keystamp.exe`. Use the installed copy or the zip copy, not both at the same time.
+**Without installing:** download `Keystamp-without-installer-x.y.z.zip` from the same page, unzip it anywhere and run `Keystamp.exe`. Use the installed copy or the zip copy, not both at the same time.
 
 ## Set up
 
@@ -82,7 +82,7 @@ If you use the zip copy:
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The build downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes `dist\Keystamp-x.y.z.zip`.
+The build downloads the official AutoHotkey v2 zip, checks its SHA-256 and writes `dist\Keystamp-without-installer-x.y.z.zip`.
 
 `build-setup.ps1` builds the installer, `dist\Keystamp-Setup-x.y.z.exe`, from the same files. It needs Inno Setup 6.
 

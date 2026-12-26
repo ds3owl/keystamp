@@ -19,6 +19,6 @@ AppsAndFeaturesEntries:
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/ds3owl/keystamp/releases/download/v0.1.1/Keystamp-Setup-0.1.1.exe
-  InstallerSha256: SHA256_OF_THE_RELEASED_FILE
+  InstallerSha256: BB29BB759C1C2C043D780C520EFF1E9642AB1FE62EAABF8FD4560870898B7CAC
 ManifestType: installer
 ManifestVersion: 1.28.0

@@ -105,14 +105,17 @@ def main_window():
     return found[0] if found else 0
 
 
+GAP = 1.2      # 쓰는 사람이 키를 누르지 않은 채 이만큼 지나야 시험 키를 보낸다. 진짜 Ctrl 을 누른 것으로 만드는 시험에서는 4초로 늘린다
+
+
 def quiet(limit=30):
-    """쓰는 사람이 마지막으로 키를 누른 뒤 1.2초가 지날 때까지 기다린다 (타자 뒤 쉬는 시간 0.7초보다 길게)."""
+    """쓰는 사람이 마지막으로 키를 누른 뒤 GAP 초가 지날 때까지 기다린다 (타자 뒤 쉬는 시간 0.7초보다 길게)."""
     t0 = time.time(); n = len(log()); last = time.time()
     while time.time() - t0 < limit:
         time.sleep(.2); now = log()
         if 'User' in now[n:]: last = time.time()
         n = len(now)
-        if time.time() - last >= 1.2: return True
+        if time.time() - last >= GAP: return True
     return False
 
 
@@ -124,7 +127,7 @@ def run(name, act, want, settle=.7, tries=3):
     쓰는 사람이 그 사이에 키를 눌렀으면 타자와 겹쳐 판정할 수 없으므로 세지 않고 다시 한다."""
     got = []; clean = 0; ok = False
     for n in range(12):
-        quiet()
+        if not quiet() and GAP > 2: continue      # Ctrl 을 누른 것으로 만드는 시험은 타자가 멈추지 않으면 하지 않는다 (타자가 Ctrl+글자로 들어가면 안 된다)
         before = len(log()); act(); time.sleep(settle); raw = log()[before:]
         got = [x for x in raw if x != 'User']
         ok = want(got)
@@ -263,6 +266,7 @@ try:
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (설정을 바꾼 뒤)', e, flush=True)
 
     # --- Ctrl 같은 키를 누르고 있을 키로. 오른쪽 Ctrl 을 다른 프로그램이 보낸 키처럼 넣는다 (다른 키와 함께 누르지 않으면 아무 일도 하지 않는 키).
+    GAP = 4.0
     start(Key='vkA3sc11D')
     LIFT, BACK = 'Mod|{Blind}{RControl up}', 'Mod|{Blind}{RControl DownR}'
     FORGET = 'Mod|{Blind}'        # Ctrl 을 뗀 뒤, AutoHotkey 가 '눌러 둔 키'로 기억한 것을 지운다 (보내는 키는 없다)

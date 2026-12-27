@@ -60,7 +60,7 @@ Two ways to type, both active at the same time:
 • Hold one key and press another. You choose the key to hold, for example Caps Lock. Hold it and press P, and the text saved on P is typed.
 • Long press. Press P alone a little longer. A short tap still types "p" as usual.
 
-Long press stays out of your way. It only counts when you have not typed a character for 0.7 seconds, so normal typing is never delayed. It is skipped in full-screen programs and in Steam, Epic and Riot games, and you can add other programs to the list. You can change the long-press time or turn long press off.
+Long press stays out of your way. It only counts when you have not typed a character for 0.7 seconds, so typing is not delayed, except the first character after such a pause. It is skipped in full-screen programs and in Steam, Epic and Riot games, and you can add other programs to the list. You can change the long-press time or turn long press off.
 
 Your text stays on your PC, one file for each key, encrypted with Windows DPAPI for your Windows account. The text is typed as keystrokes, so the clipboard is not used. Keystamp makes no network connections and has no account.
 
@@ -73,8 +73,8 @@ Free and open source (MIT). English and Korean.
 **Features**:
 - Hold a key you choose and press a key that has text
 - Or long-press a key that has text
-- Put text on any key by pressing it
-- Long press never delays normal typing
+- Put text on almost any key by pressing it
+- Long press can delay only the first character after a pause
 - Skips long press in games and in programs you list
 - Text is encrypted and stays on your PC
 - No clipboard, no network connections, no account
@@ -83,13 +83,8 @@ Free and open source (MIT). English and Korean.
 
 **Search terms** (max 7): text expander · snippets · hotkey · long press · type text with one key · text replacement · email address shortcut
 
-**What's new** (0.1.1):
+**What's new** (0.1.2):
 Fixes only.
-• Keys typed right after a key that has text keep their order.
-• A long press types your text only if the key is still down when the time is up, and only into the window where you started pressing.
-• While the Keystamp tray menu is open, keys go to the menu.
-• A short tap types the character of the keyboard layout that the active window uses.
-• Layouts with AltGr: pressing AltGr no longer counts as holding left Ctrl.
-• Spaces at the start and end of saved text are kept.
-• From this version on, Pause is kept across an update. Keystamp asks Windows to start it again after a Store update.
-• AutoHotkey's in-memory key history is turned off.
+• The Menu key as a key that has text: the shortcut menu no longer opens after your text is typed.
+• If you open Keystamp again while it is paused, it stays paused.
+• If the Keystamp data folder is deleted while Keystamp runs, saving text or settings makes the folder again.

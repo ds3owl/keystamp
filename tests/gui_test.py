@@ -442,6 +442,17 @@ try:
     start('/background')
     ck('꺼 둔 상태가 유지됨', not os.path.exists(LINK) and ini('AutoStart') == '0')
 
+    # --- 켜져 있는 동안 저장 폴더가 지워졌을 때: 내용을 저장하거나 설정을 바꾸면 폴더부터 다시 만든다
+    stop(); setini('vk14sc03A'); put('vk50sc019.dat', '통관번호\n' + P); start(); g = Win()
+    shutil.rmtree(D, ignore_errors=True); was = os.path.isdir(D)
+    g.row(0); settext(g.ed[1], 'after-delete'); g.click('저장')
+    ck('저장 폴더가 지워져도 저장됨', not was and g.status == 'P에 저장했습니다.' and reveal('vk50sc019.dat') == '통관번호\nafter-delete',
+       (was, g.status, reveal('vk50sc019.dat')))
+    shutil.rmtree(D, ignore_errors=True); was = os.path.isdir(D)
+    g.tab(1); g.click(LONG)
+    ck('저장 폴더가 지워져도 바꾼 설정이 적힘', not was and ini('LongPress') == '0', (was, ini('LongPress')))
+    stop(); os.makedirs(D, exist_ok=True)
+
     # --- 영어 화면
     stop(); setini('vk5Bsc15B', Lang='en'); put('vk50sc019.dat', 'Customs\n' + P); start(); g = Win()
     ck('영어: 단추', g.w and g.pickh and g.picki and all(x in g.bt for x in ('Save', 'Delete', 'Add', 'Remove')), [t for t, h in g.btl])

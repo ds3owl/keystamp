@@ -2,6 +2,7 @@
 쓰는 사람이 타자 중이면 판정이 자꾸 밀리므로 되도록 입력이 없을 때 돌린다.
 (길게 누르는지 기다리는 0.35초 사이에 쓰는 사람이 친 키는 본 스크립트가 받아서 다시 보낸다. 실제로 쓸 때와 같다.)
 - 시험 키는 윈도우에 배정되지 않은 키 번호(vk97~vk99, vkD8)를 실제 키보드에 없는 자리로만 보낸다.
+  메뉴 키 자리(sc 15D)의 시험만 실제 키보드에 있는 자리를 쓰는데, 키 번호는 vk97 이라 어느 프로그램에 닿아도 메뉴 키가 아니다.
 - drive_sink.ahk 를 먼저 켜 두어, 시험할 스크립트가 통과시킨 시험 키도 다른 프로그램에 닿기 전에 삼킨다.
 - 본 스크립트가 써 넣으려는 글은 drive_inc.ahk 가 가로채 파일에 적는다. 실제로는 아무것도 써지지 않는다.
 - 창을 띄우지 않고, 포커스와 마우스를 건드리지 않는다.
@@ -10,8 +11,9 @@ import ctypes as C, ctypes.wintypes as W, os, shutil, subprocess, sys, time
 exe, script = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, 'td_drive'); LOG = os.path.join(HERE, 'drive_log.txt'); INC = os.path.join(HERE, 'drive_inc.ahk'); SINK = os.path.join(HERE, 'drive_sink.ahk')
-TXT, TWO = 'fake-CONTENT-123', 'fake-TWO-456'
+TXT, TWO, MENU = 'fake-CONTENT-123', 'fake-TWO-456', 'fake-MENU-789'
 CK, HK, DK, TK = (0x97, 0x76), (0x98, 0x6E), (0x99, 0x6D), (0xD8, 0x6C)    # 내용 키, 누르고 있을 키, 둘째 내용 키, '타자'로 세는 키. 실제 키보드에 없는 자리만 쓴다
+MK = (0x97, 0x15D)                                                          # 메뉴 키 자리의 내용 키. 키 번호는 메뉴 키(vk5D)가 아니다
 RK = (0xA3, 0x11D)                                                          # 오른쪽 Ctrl. Ctrl 같은 키를 누르고 있을 키로 쓰는 경우의 시험에만 쓴다
 u = C.WinDLL('user32', use_last_error=True); k32 = C.WinDLL('kernel32', use_last_error=True)
 u.GetForegroundWindow.restype = W.HWND
@@ -71,7 +73,7 @@ def start(type_ms=0, **ini):
     global pr
     stop()
     shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
-    for name, s in (('vk97sc076', '첫째\n' + TXT), ('vk99sc06D', '둘째\n' + TWO)):
+    for name, s in (('vk97sc076', '첫째\n' + TXT), ('vk99sc06D', '둘째\n' + TWO), ('vk97sc15D', '메뉴 키 자리\n' + MENU)):
         open(os.path.join(D, name + '.dat'), 'wb').write(protect(s))
     conf = dict(Key='vk98sc06E', AutoStart='0', Lang='ko'); conf.update(ini)
     open(os.path.join(D, 'settings.ini'), 'w', encoding='utf-16').write('[General]\n' + ''.join('%s=%s\n' % kv for kv in conf.items()))
@@ -219,6 +221,19 @@ try:
     run('넣어 둔 키 다음에 친 다른 넣어 둔 키를 오래 누르고 있어도 (1초 뒤부터 반복 신호) 그 키의 내용이 써지지 않음',
         lambda: (down(CK), time.sleep(.05), down(DK), time.sleep(.03), up(CK), time.sleep(1.0), [(down(DK), time.sleep(.04)) for _ in range(10)], up(DK)),
         lambda g: is_tap(g[0]) and g[1] == again(DK)[0] and g.count('Pass|SC06D') == 10 and n_text(g, TWO) == 0 and n_text(g) == 0, settle=.9)
+    # --- 메뉴 키 자리에 넣은 내용: 누름을 막았으면 뗌도 막는다. 윈도우는 메뉴 키를 뗀 신호만 받아도 바로 가기 메뉴를 연다
+    run('메뉴 키 자리를 길게: 한 번 써지고 누름도 뗌도 통과하지 않음',
+        lambda: hold(MK, 1.0, repeat=.3),
+        lambda g: g == ['SendText|' + MENU])
+    run('고른 키를 누른 채 메뉴 키 자리: 한 번 써지고 누름도 뗌도 통과하지 않음',
+        lambda: (down(HK), time.sleep(.09), tap(MK, .08), time.sleep(.05), up(HK)),
+        lambda g: g == ['SendText|' + MENU])
+    run('메뉴 키 자리를 짧게 치면 그 키가 한 번만 나감 (막아 둔 누름의 뗌이 따로 나가지 않음)',
+        lambda: tap(MK, .08),
+        lambda g: len(g) == 1 and is_tap(g[0], '15D'))
+    run('글자를 막 친 뒤의 메뉴 키 자리는 누름과 뗌이 모두 그대로 통과',
+        lambda: (tap(TK, .03), tap(MK, .08)),
+        lambda g: g == ['Pass|SC15D', 'PassUp|SC15D'])
     # --- 잠시 끄기
     hw = main_window()
     run('잠시 끄면 길게 눌러도 써지지 않고 키가 그대로 통과',
@@ -313,7 +328,7 @@ try:
     released('긴 글을 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (써 넣는 중에 다시 누름)', e, flush=True)
 finally:
-    for key in (CK, HK, DK, TK, RK): up(key)
+    for key in (CK, HK, DK, TK, MK, RK): up(key)
     time.sleep(.2)
     stop()
     sink.kill()

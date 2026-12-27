@@ -30,12 +30,13 @@ pi = PI()
 ok = k.CreateProcessW(None, C.create_unicode_buffer(cmd), None, None, False, 0x08000000, None, None, C.byref(si), C.byref(pi))
 if not ok:
     print('시험을 시작하지 못함', C.get_last_error()); u.CloseDesktop(desk); sys.exit(2)
-r = k.WaitForSingleObject(pi.proc, 300000)
+r = k.WaitForSingleObject(pi.proc, 900000)
 if r != 0:
     print('시간 초과, 시험을 멈춤'); subprocess.run(['taskkill', '/F', '/T', '/PID', str(pi.pid)], capture_output=True)
 code = W.DWORD(); k.GetExitCodeProcess(pi.proc, C.byref(code))
 time.sleep(0.3)
 u.CloseDesktop(desk)
+sys.stdout.reconfigure(errors='replace')    # 결과에 이 콘솔의 글자표에 없는 글자가 있어도(영어 화면의 줄표 등) 멈추지 않는다
 print(open(out, encoding='utf-8').read() if os.path.exists(out) else '(결과 파일 없음)')
 print('exit', code.value)
 sys.exit(0 if code.value == 0 else 1)

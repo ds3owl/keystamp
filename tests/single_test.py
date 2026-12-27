@@ -1,7 +1,7 @@
 """이미 켜져 있을 때 다시 켜는 경우와, 잠시 꺼 둔 상태를 되살리는 경우를 시험한다. desk.py 가 보이지 않는 데스크톱에서 돌린다.
 - 자동으로 켜진 쪽(/background)은 먼저 켜진 것이 있으면 조용히 끝난다 (먼저 켜진 쪽의 창과 치던 내용을 건드리지 않는다).
 - 직접 켠 쪽은 먼저 켜진 것을 끄고 그 자리를 잇는다.
-- 잠시 꺼 둔 상태는 업데이트 뒤 다시 켜질 때(/resume)만 되살리고, 보통으로 켤 때는 켜진 상태로 시작한다.
+- 잠시 꺼 둔 상태는 업데이트 뒤 다시 켜질 때(/resume)와 켜져 있는 것의 자리를 이을 때만 되살리고, 보통으로 켤 때는 켜진 상태로 시작한다.
 저장 폴더를 따로 주므로, 같은 스크립트 파일로 켠 것만 같은 프로그램으로 본다. 쓰는 사람이 켜 둔 Keystamp 는 건드리지 않는다.
 키보드는 지켜보지 않는다 (pick_inc.ahk 가 그 부분을 가짜로 바꾼다).
 사용: single_test.py <exe> <ahk> <결과 파일>"""
@@ -118,7 +118,10 @@ try:
     ck('켜진 상태에서는 설정에 잠시 끔 = 0 또는 없음', ini('Paused') in (None, '0'), ini('Paused'))
     u.PostMessageW(W.HWND(main_window(c)), 0x8002, 5, None); time.sleep(.5)
     ck('잠시 끄면 단축키가 꺼지고 설정에 적힘', (state(c) or [''])[0] == '1' and ini('Paused') == '1', (state(c), ini('Paused')))
-    kill(c)                                    # 업데이트가 프로그램을 끈 것처럼
+    c2 = start()
+    ck('잠시 꺼 둔 채 직접 다시 켜도 (바로 가기를 누른 것) 꺼 둔 상태가 이어지고 설정 창이 뜸',
+       gone(c) and entry_shown(c2) and (state(c2) or [''])[0] == '1' and ini('Paused') == '1', (c.poll(), windows(c2.pid), state(c2), ini('Paused')))
+    kill(c2)                                   # 업데이트가 프로그램을 끈 것처럼
     e = start('/background', '/resume')
     ck('업데이트 뒤 다시 켜지면 (/resume) 잠시 꺼 둔 상태를 되살림', (state(e) or [''])[0] == '1' and ini('Paused') == '1', (state(e), ini('Paused')))
     kill(e)

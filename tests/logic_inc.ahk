@@ -46,6 +46,16 @@ T_Together(on) {
     Critical T_Crit
 }
 T_Up(sc) => T_Do(KeyUp, sc, "")
+; 이 뗌 단축키에 누름을 막았을 때만 받아지는 쪽(MenuUp)이 있는가. 없는 것을 켜려 하면 오류가 난다
+T_HasMenuUp(name) {
+    HotIf MenuUp
+    found := true
+    try Hotkey name, "On"
+    catch
+        found := false
+    HotIf
+    return found
+}
 
 ; 누르고 있을 키를 누르거나 뗀 것으로 해 둔다 (Ctrl 같은 키일 때는 키 상태도 함께)
 T_Hold(on) {
@@ -73,6 +83,10 @@ T_HeldOnly(on) {
 ; 메뉴가 열려 있는 동안 불린다 (윈도우의 타이머. 스크립트의 타이머는 그동안 돌지 않는다). 그때의 상태를 적고 메뉴를 닫는다.
 T_MenuMode := 0
 T_InMenu(hwnd, msg, id, time) {
+    static early := 0
+    if !InMenu() && ++early < 150      ; PC 가 바쁘면 메뉴가 열리기 전에 불린다. 그때 적고 닫으면 뒤늦게 열린 메뉴를 닫을 것이 없어 시험이 멈춘다
+        return                         ; 열릴 때까지 다음 번(0.2초 뒤)을 기다린다. 30초가 지나도 열리지 않으면 그대로 적는다
+    early := 0
     DllCall("KillTimer", "Ptr", A_ScriptHwnd, "UPtr", 77)
     if T_MenuMode = 1 {
         T_Val("in-menu", InMenu() "|" Pending "|" PendLong "|" IsObject(Grab))
@@ -365,6 +379,22 @@ T_Run() {
     T_Val("canhold-after-menu", CanHold("*SC002"))
     T_Up("SC002")
     Sleep 200
+    T_Mark("menu-key")                      ; 메뉴 키. 뗀 신호만 지나가도 바로 가기 메뉴가 열리므로, 누름을 막았을 때만 뗌도 막는다
+    LastChar := A_TickCount                 ; 글자를 막 친 뒤: 누름을 막지 않으므로 뗌도 막지 않는다
+    T_Val("menu-passed", MenuReady("*SC15D") "|" MenuCanHold("*SC15D") "|" MenuUp("*SC15D up"))
+    LastChar := 0                           ; 쉬었다가 누름: 막고 기다린다. 뗌도 막고, 뗐다는 것을 적어 둔다
+    T_Val("menu-taken", MenuReady("*SC15D") "|" MenuCanHold("*SC15D") "|" MenuUp("*SC15D up") "|" PendUp)
+    T_Up("SC15D")
+    Sleep 200
+    T_HeldOnly(true)                        ; 고른 키와 함께
+    T_Val("menu-combo", MenuReady("*SC15D") "|" MenuUp("*SC15D up"))
+    T_HeldOnly(false)
+    Passing["SC15D"] := A_TickCount
+    T_Up("SC15D")
+    T_Val("menu-forgotten", Passing.Has("SC15D"))
+    Watch("SC15D")                          ; 메뉴 키에만 그 조건이 걸린다
+    T_Val("menu-watched", T_HasMenuUp("*SC15D up") "|" T_HasMenuUp("*SC002 up"))
+    Watch("SC15D", false)
     T_Mark("numpad")                        ; 숫자판 1 자리: NumLock 켜짐, 꺼짐. 글자 키는 지금 자판의 그 자리 키로. Pause 는 자리 번호만
     TapKey("SC04F", true), TapKey("SC04F", false), TapKey("SC01E", true), TapKey("SC045", false)
     T_Mark("pause")                         ; 잠시 끄기와 다시 켜기

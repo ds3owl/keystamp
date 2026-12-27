@@ -1,4 +1,4 @@
-; Keystamp 0.1.1 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
+; Keystamp 0.1.2 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
 ;  1) 고른 키를 누른 채, 내용을 넣어 둔 키를 누른다.
 ;  2) 글자를 치다 멈춘 뒤(IdleMs) 내용을 넣어 둔 키만 살짝 길게(HoldMs) 누른다. 짧게 치면 그 키의 평소 기능이다.
 ;
@@ -30,7 +30,7 @@ Games := "i)steamapps|Epic Games|Riot Games|mGBA|RetroArch|Dolphin|melonDS|EmuHa
 DataDir := EnvGet("LOCALAPPDATA") "\" AppId
 Background := false ; 윈도우를 켤 때 자동으로 켜진 것인가. 그때는 설정 창을 띄우지 않는다
 Custom := false     ; 저장 폴더를 따로 받았는가 (시험할 때). 그때는 진짜 시작프로그램 폴더를 건드리지 않는다
-Resume := false     ; 업데이트 때문에 꺼졌다가 다시 켜진 것인가. 그때는 잠시 꺼 둔 상태를 되살린다
+Resume := false     ; 켜져 있던 것의 자리를 잇는가 (업데이트 때문에 다시 켜졌거나, 켜져 있는데 다시 켰거나). 그때는 잠시 꺼 둔 상태를 되살린다
 for arg in A_Args {
     if arg = "/background"
         Background := true
@@ -56,6 +56,7 @@ if (Others := OlderCopies()).Length {
     if Background
         ExitApp
     CloseCopies(Others)
+    Resume := true      ; 잠시 꺼 둔 채로 설정 창을 열려고 다시 켠 것일 수 있다. 꺼 둔 상태를 그대로 잇는다
 }
 SetTimer SecondLook, -1500
 
@@ -77,9 +78,12 @@ Conf(key, default := "") => IniRead(IniPath, "General", key, default)
 
 ; 설정 파일에 적는다. 적지 못해도(읽기 전용이거나 권한이 없을 때) 프로그램은 그대로 돈다. 적었으면 true.
 SetConf(key, value) {
-    try IniWrite value, IniPath, "General", key
-    catch
+    try {
+        DirCreate DataDir              ; 켜져 있는 동안 폴더가 지워졌으면 다시 만든다 (있으면 아무 일도 하지 않는다)
+        IniWrite value, IniPath, "General", key
+    } catch {
         return false
+    }
     return true
 }
 
@@ -271,6 +275,8 @@ PacketNext := false ; 방금 받은 누름이 글자를 직접 보내는 신호(
 Passing := Map()    ; 가로채지 않고 통과시킨 뒤 아직 눌려 있는 키 → 그 키의 신호를 마지막으로 받은 때
 LastChar := 0       ; 마지막으로 글자를 친 때
 Paused := false     ; 잠시 꺼 두었는가
+MenuKey := "SC15D"  ; 메뉴 키의 자리
+MenuTaken := false  ; 메뉴 키의 마지막 누름을 우리가 막았는가 (MenuUp)
 AltGrSeen := Map()  ; 자판 → 그 자판에 AltGr 이 있는가 (HasAltGr 이 한 번 알아본 것)
 
 Typing := InputHook("V L0 I1")
@@ -295,7 +301,7 @@ A_TrayMenu.Default := T("traySet")
 A_TrayMenu.ClickCount := 1             ; 트레이 그림을 한 번만 눌러도 설정 창이 열린다
 OnMessage 0x211, MenuOpens             ; 이 프로그램의 메뉴가 열리기 시작할 때 (WM_ENTERMENULOOP)
 
-; 잠시 꺼 둔 상태는 업데이트 때문에 다시 켜졌을 때만 되살린다. 직접 켜거나 윈도우를 켤 때는 늘 켜진 상태로 시작한다.
+; 잠시 꺼 둔 상태는 켜져 있던 것의 자리를 이을 때만 되살린다 (Resume). 끝낸 뒤 다시 켜거나 윈도우를 켤 때는 늘 켜진 상태로 시작한다.
 if Conf("Paused") = "1" {
     if Resume
         TogglePause()
@@ -520,7 +526,9 @@ LoadItems() {
 ; 키 하나를 지켜보기 시작하거나(on) 그만둔다.
 ; 누름에는 두 조건을 걸며, 먼저 만든 쪽(고른 키+이 키)이 앞선다.
 ; 뗌은 조건 없이 늘 지켜본다. 누름을 가로챈 뒤에 뗌을 지켜보기 시작하면, 그 사이에 뗀 신호를 놓친다.
-; 뗌 쪽은 ~ 를 붙여 그 키의 평소 기능을 막지 않는다.
+; 뗌 쪽은 ~ 를 붙여 그 키의 평소 기능을 막지 않는다. ~ 를 빼면 안 된다: ~ 없는 뗌 단축키가 받아지는 동안에는
+; AutoHotkey 가 우리가 가로채지 않은 누름까지 막아서, 그 키를 평소처럼 칠 수 없다.
+; 메뉴 키만은 누름을 막았을 때 뗌도 막아야 해서, 그때만 받아지는 ~ 없는 쪽(MenuUp)을 앞에 하나 더 둔다.
 ; 부를 함수와 켬/끔을 매번 함께 준다. 이 키가 전에 누르고 있을 키였으면 같은 이름의 단축키가 꺼진 채 남아 있고
 ; 부를 함수도 그때 것이어서, 하나라도 빼면 뗀 신호를 받지 못한다.
 Watch(sc, on := true) {
@@ -528,10 +536,15 @@ Watch(sc, on := true) {
     if !on && !made.Has(sc)
         return
     state := on ? "On" : "Off"
-    HotIf Ready
+    isMenu := sc = MenuKey
+    HotIf isMenu ? MenuReady : Ready
     Hotkey "*" sc, OnCombo.Bind(sc), state " T2"   ; T2: 써 넣는 중에 같은 키를 한 번 더 누른 것도 받는다 (Restore 가 줄에 선 알림을 처리할 때)
-    HotIf CanHold
+    HotIf isMenu ? MenuCanHold : CanHold
     Hotkey "*" sc, OnLetter.Bind(sc), state
+    if isMenu {
+        HotIf MenuUp
+        Hotkey "*" sc " up", KeyUp.Bind(sc), state
+    }
     HotIf SawUp
     Hotkey "~*" sc " up", KeyUp.Bind(sc), state
     HotIf
@@ -797,6 +810,8 @@ KeyUp(sc, *) {
     Critical
     if Holding.Has(sc)
         Holding.Delete(sc)
+    if Passing.Has(sc)                 ; 메뉴 키는 뗌을 막으므로 NoteUp 이 불리지 않는다
+        Passing.Delete(sc)
     if Pending = sc {
         if PendLong
             EndHold()
@@ -903,6 +918,19 @@ SawUp(name) {
                 Holding.Delete(sc)
     return true
 }
+
+; 메뉴 키(스페이스 오른쪽의 바로 가기 메뉴 키)의 조건들. 윈도우는 이 키를 뗀 신호만 받아도 바로 가기 메뉴를 연다.
+; 그래서 이 키는 마지막 누름을 우리가 막았는지 적어 두고, 막았으면 뗌도 막는다. 누름이 올 때마다 Ready, CanHold 순서로 물어보고
+; 둘 다 아니라고 하면 누름은 지나가므로, 마지막 답이 곧 '막았는가'이다.
+MenuReady(name) {
+    global MenuTaken := Ready(name)
+    return MenuTaken
+}
+MenuCanHold(name) {
+    global MenuTaken := CanHold(name)
+    return MenuTaken
+}
+MenuUp(name) => MenuTaken && SawUp(name)
 
 ; 그 자리의 키가 지금 키보드로 직접 누르고 있는 것으로 보이면, 그렇게 보이는 이름. 아니면 "".
 ; AutoHotkey 는 누른 상태를 키 번호로 적어 두는데, 같은 자리라도 자판과 NumLock 에 따라 키 번호가 달라서 몇 가지 이름으로 물어본다.
@@ -1599,8 +1627,10 @@ SaveData(id, name, text) {
         return false
     path := DataDir "\" id ".dat", temp := path ".tmp"
     try {
+        DirCreate DataDir              ; 켜져 있는 동안 폴더가 지워졌으면 다시 만든다
         f := FileOpen(temp, "w")
         f.RawWrite(blob)
+        DllCall("FlushFileBuffers", "Ptr", f.Handle)    ; 바꿔 넣기 전에 디스크까지 적는다. 바로 뒤에 전원이 꺼져도 빈 파일로 바뀌지 않게
         f.Close()
         data := LoadFile(temp)
         if !(data && data.name == name && data.text == text)

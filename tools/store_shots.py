@@ -90,9 +90,9 @@ def side(name, shot, title, points):
 
 os.makedirs(OUT, exist_ok=True)
 hero()
-side('2-keys.png', 'app-keys.png', 'Put text on any key.',
+side('2-keys.png', 'app-keys.png', 'Put text on almost any key.',
      ['Click Choose key and press the key you want.', 'You choose the key to hold, too.', 'Saved text is encrypted and stays on your PC.'])
 side('3-settings.png', 'app-settings.png', 'Long press that stays out of your way.',
-     ['Normal typing is never delayed.', 'Skipped in games and in programs you list.', 'Change the time, or turn long press off.'])
+     ['While you type, keys are not delayed.', 'Skipped in games and in programs you list.', 'Change the time, or turn long press off.'])
 shutil.copyfile(os.path.join(ROOT, 'msix', 'Assets', 'StoreLogo-300.png'), os.path.join(OUT, 'logo-300.png'))
 print(sorted(os.listdir(OUT)))

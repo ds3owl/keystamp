@@ -24,6 +24,8 @@ Keystamp needs 64-bit Windows 10 or 11. The installer does not need administrato
 
 The download is not code-signed. Windows SmartScreen or your antivirus may show a warning the first time.
 
+Keystamp is also in the [Microsoft Store](https://apps.microsoft.com/detail/9PP8W3RDJ99T?cid=readme). The Store version is signed by Microsoft, and the Store updates it.
+
 ## Set up
 
 1. On the **Keys** tab, click **Choose key** under *Key to hold*. Then press and release the key you want.
@@ -38,15 +40,15 @@ Keystamp stays in the tray. Click the tray icon to open the settings window agai
 - **Type by long-pressing a key that has text**: turns long press on or off. You can set the time from 0.2 s to 1 s.
 - **Programs where long press is off**: add programs in which you hold keys down, such as games or drawing tools. Full-screen programs and Steam, Epic and Riot games are skipped without adding them.
 - **Start when Windows starts**: on by default. It puts a shortcut in your Startup folder.
-- **Pause** in the tray menu turns Keystamp off until you turn it on again.
+- **Pause** in the tray menu turns Keystamp off until you turn it on again, exit Keystamp and open it again, or restart Windows.
 
 ## How long press stays out of your way
 
-- Long press starts only when you have not typed a character for 0.7 s. Normal typing is not delayed.
+- Long press starts only when you have not typed a character for 0.7 s. Normal typing is not delayed, except the first character after such a pause: if its key has text, it appears when you release the key.
 - Long press is ignored while Ctrl, Shift, Alt or a Windows key is down.
 - Keys that normally repeat while held (Backspace, the arrow keys, Enter and so on) can hold text too. A long press on such a key then types the text instead of repeating. Keystamp tells you this when you choose one.
 
-Keys are matched by their position on the keyboard, so Keystamp works the same in every input language.
+Keys are matched by their position on the keyboard, so the same keys work in every input language.
 
 ## Where your text is kept
 
@@ -99,7 +101,7 @@ python tests\setup_test.py
 - `gui_test`, `logic_test`, `pick_test` and `single_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
 - `store_test` checks the Microsoft Store package. It needs Developer Mode in Windows. It registers a test package, checks that start at sign-in works through the package, and removes the test package. It does not read or send keys.
 - `setup_test` checks the installer. It builds an installer under a test name, installs it into a test folder, installs it again over a running copy, and uninstalls it. In place of the Keystamp script it installs a stub that does not read keys. It does not touch a Keystamp that you use.
-- `drive_test` and `capture_test` send real key events on key positions that keyboards do not have, and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
+- `drive_test` and `capture_test` send real key events that keyboards do not send (`drive_test` also sends right Ctrl), and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
 
 ## License
 

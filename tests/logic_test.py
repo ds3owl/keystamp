@@ -89,7 +89,9 @@ def expect(name, key, tap, masked, mod=''):
             'MARK|menu', 'VAL|in-menu|1|SC002|1|0', 'VAL|repeat-in-menu|1', 'Send|{Blind}{vkA0 up}', 'VAL|after-menu|SC002|1|0|0', 'VAL|released||0',
             'MARK|menu-idle', 'VAL|holding-kept|1', 'VAL|canhold-in-menu|0', 'VAL|holding-in-menu|0', 'VAL|ready-in-menu|0', 'VAL|canhold-after-menu|1', one,
             'MARK|menu-key', 'VAL|menu-passed|0|0|0', 'VAL|menu-taken|0|1|1|1', 'Send|{SC15D}', 'VAL|menu-combo|1|1', 'VAL|menu-forgotten|0', 'VAL|menu-watched|1|0',
-            'MARK|numpad', 'Send|{vk61SC04F}', 'Send|{SC04F}', 'Send|{vk41SC01E}', 'Send|{SC045}',
+            'VAL|menu-by-vk|1|0', 'VAL|menu-vk-taken|0|1|0|1|1', 'Send|{vk5DSC06B}', 'VAL|menu-role|0|0|0', 'VAL|plain-taken|0|1|0', 'Send|{SC06B}',
+            'MARK|numpad', 'Send|{vk61SC04F}', 'Send|{SC04F}', 'Send|{vk41SC01E}', 'Send|{SC045}', 'Send|{vk5DSC04F}',
+            'VAL|twin-newer-first|vk5Dsc043|apps|1', 'VAL|twin-newer-last|vk78sc043|f9|0', 'VAL|twin-keep|0|1|0', 'VAL|twin-drop|0|0|0',
             'MARK|pause', 'VAL|paused|1|1|Keystamp (잠시 꺼짐)|잠시 꺼 둔 상태입니다. 트레이 메뉴에서 다시 켤 수 있습니다.|1', 'VAL|resumed|0|0|Keystamp|0',
             'MARK|text', 'VAL|sec|0.35|1|0.2', 'VAL|repeats|1100', 'VAL|older|111010', 'VAL|startup-off|010', 'MARK|end']
     ok = got == want

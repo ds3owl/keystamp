@@ -46,16 +46,6 @@ T_Together(on) {
     Critical T_Crit
 }
 T_Up(sc) => T_Do(KeyUp, sc, "")
-; 이 뗌 단축키에 누름을 막았을 때만 받아지는 쪽(MenuUp)이 있는가. 없는 것을 켜려 하면 오류가 난다
-T_HasMenuUp(name) {
-    HotIf MenuUp
-    found := true
-    try Hotkey name, "On"
-    catch
-        found := false
-    HotIf
-    return found
-}
 
 ; 누르고 있을 키를 누르거나 뗀 것으로 해 둔다 (Ctrl 같은 키일 때는 키 상태도 함께)
 T_Hold(on) {
@@ -392,11 +382,34 @@ T_Run() {
     Passing["SC15D"] := A_TickCount
     T_Up("SC15D")
     T_Val("menu-forgotten", Passing.Has("SC15D"))
-    Watch("SC15D")                          ; 메뉴 키에만 그 조건이 걸린다
-    T_Val("menu-watched", T_HasMenuUp("*SC15D up") "|" T_HasMenuUp("*SC002 up"))
+    Watch("SC15D")                          ; 메뉴 키 자리는 넣어 둔 것이 없어도 메뉴 키로 본다
+    T_Val("menu-watched", IsMenuKey("SC15D") "|" IsMenuKey("SC002"))
     Watch("SC15D", false)
+    Items["SC06B"] := NewItem(0x5D, 0x6B)   ; 다른 프로그램이 메뉴 키로 바꿔 보낸 키: 자리는 달라도 키 번호가 메뉴 키(vk5D)이면 메뉴 키로 다룬다
+    Watch("SC06B")
+    T_Val("menu-by-vk", IsMenuKey("SC06B") "|" IsMenuKey("SC002"))
+    LastChar := A_TickCount                 ; 메뉴 키 자리는 막지 않은 것으로 해 두고
+    MenuReady("*SC15D"), MenuCanHold("*SC15D")
+    LastChar := 0                           ; 이 키의 누름을 막는다. 막았는지는 키마다 따로 적으므로, 메뉴 키 자리의 뗌은 막지 않는다
+    ; 뗌 단축키의 이름은 처음 만든 때의 것이 넘어온다. 앞에 ~ 가 붙은 이름이어도 자리를 맞게 읽는다
+    T_Val("menu-vk-taken", MenuReady("*SC06B") "|" MenuCanHold("*SC06B") "|" MenuUp("*SC15D up") "|" MenuUp("*SC06B up") "|" MenuUp("~*SC06B up"))
+    T_Up("SC06B")                           ; 짧게 친 것: 그 자리의 원래 키가 아니라 메뉴 키로 다시 보낸다
+    Sleep 200
+    Items["SC06B"] := NewItem(0x99, 0x6B)   ; 같은 자리가 보통 키로 바뀌어 다시 저장됨: 막았다고 적어 둔 것을 지운다
+    Watch("SC06B")
+    T_Val("menu-role", IsMenuKey("SC06B") "|" MenuTaken.Has("SC06B") "|" MenuUp("*SC06B up"))
+    LastChar := 0
+    T_Val("plain-taken", Ready("*SC06B") "|" CanHold("*SC06B") "|" MenuTaken.Has("SC06B"))
+    T_Up("SC06B")                           ; 보통 키를 짧게 친 것: 자리 번호만 보낸다
+    Sleep 200
+    Items.Delete("SC06B")
+    Watch("SC06B", false)
     T_Mark("numpad")                        ; 숫자판 1 자리: NumLock 켜짐, 꺼짐. 글자 키는 지금 자판의 그 자리 키로. Pause 는 자리 번호만
     TapKey("SC04F", true), TapKey("SC04F", false), TapKey("SC01E", true), TapKey("SC045", false)
+    Items["SC04F"] := NewItem(0x5D, 0x4F)   ; 숫자판 자리가 메뉴 키로 오는 경우: NumLock 이 켜져 있어도 메뉴 키로 보낸다
+    TapKey("SC04F", true)
+    Items.Delete("SC04F")
+    T_Twins()
     T_Mark("pause")                         ; 잠시 끄기와 다시 켜기
     T_Do(TogglePause)
     T_Val("paused", Paused "|" A_IsSuspended "|" A_IconTip "|" Hint() "|" Conf("Paused"))
@@ -419,4 +432,23 @@ T_Run() {
     T_Val("startup-off", off)
     T_Mark("end")
     ExitApp
+}
+
+; 같은 자리에 파일이 둘 남은 경우 (키 번호가 바뀌어 다시 저장했는데 옛 파일을 지우지 못했을 때): 나중에 저장한 것을 읽고,
+; 저장하거나 지울 때 나머지를 치운다. 파일 이름 순서로는 vk5D 가 vk78 보다 먼저 읽힌다
+T_Twins() {
+    a := DataDir "\vk78sc043.dat", b := DataDir "\vk5Dsc043.dat"
+    SaveData("vk78sc043", "f9", "fake-twin-1"), SaveData("vk5Dsc043", "apps", "fake-twin-2")
+    FileSetTime "20200101000000", a, "M"
+    LoadItems()
+    T_Val("twin-newer-first", Items["SC043"].id "|" Items["SC043"].name "|" IsMenuKey("SC043"))
+    FileSetTime "20190101000000", b, "M"
+    Items.Delete("SC043")
+    LoadItems()
+    T_Val("twin-newer-last", Items["SC043"].id "|" Items["SC043"].name "|" IsMenuKey("SC043"))
+    T_Val("twin-keep", DropFiles(0x43, "vk78sc043") "|" (!!FileExist(a)) "|" (!!FileExist(b)))
+    SaveData("vk5Dsc043", "apps", "fake-twin-2")
+    T_Val("twin-drop", DropFiles(0x43) "|" (!!FileExist(a)) "|" (!!FileExist(b)))
+    Items.Delete("SC043")
+    Watch("SC043", false)
 }

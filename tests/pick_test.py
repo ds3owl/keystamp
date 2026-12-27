@@ -217,6 +217,40 @@ try:
     got = g.combo(KA) + g.combo(F9)
     ck('고르기를 여러 번 한 뒤에도 써짐', got == ['SendText|fake-PICKED-1', 'SendText|fake-PICKED-2'], got)
 
+    # --- 같은 자리가 메뉴 키로 오기 시작한 뒤 (다른 프로그램이 그 키를 메뉴 키로 바꿔 보낼 때) 다시 고르고 저장하면 메뉴 키로 다룬다
+    APPS9 = (0x5D, 0x43)                       # F9 자리로 온 메뉴 키
+    def menu(k):
+        n = len(read(LOG)); g.cmd(14, k)
+        got = [x for x in read(LOG)[n:] if x.startswith('Menu|')]
+        return got[-1].split('|')[1:] if got else None
+    was = menu(F9)
+    ok = g.pick(g.picki, *press(APPS9))
+    asked = g.status
+    g.click(g.bt['저장'])
+    ck('넣어 둔 키가 메뉴 키로 오기 시작한 뒤 다시 고르고 저장하면 메뉴 키로 다루고, 내용은 그대로',
+       was == ['0', 'vk78sc043'] and ok and asked == 'F9에는 이미 넣어 둔 내용이 있습니다. 저장하면 바뀝니다.' and menu(F9) == ['1', 'vk5Dsc043']
+       and os.path.exists(os.path.join(D, 'vk5Dsc043.dat')) and not os.path.exists(os.path.join(D, 'vk78sc043.dat'))
+       and g.combo(F9) == ['SendText|fake-PICKED-2'], (was, ok, asked, menu(F9), sorted(os.listdir(D))))
+    ok = g.pick(g.picki, *press(F9))
+    g.click(g.bt['저장'])
+    ck('다시 보통 키로 오면 고르고 저장할 때 보통 키로 되돌림', ok and menu(F9) == ['0', 'vk78sc043']
+       and os.path.exists(os.path.join(D, 'vk78sc043.dat')) and not os.path.exists(os.path.join(D, 'vk5Dsc043.dat'))
+       and g.combo(F9) == ['SendText|fake-PICKED-2'], (ok, menu(F9), sorted(os.listdir(D))))
+    twins = lambda: sorted(f for f in os.listdir(D) if 'sc043' in f.lower())
+    with open(os.path.join(D, 'vk78sc043.dat'), 'rb'):        # 옛 파일을 다른 프로그램이 잡고 있어서 지워지지 않는 동안
+        ok = g.pick(g.picki, *press(APPS9))
+        g.click(g.bt['저장'])
+        held = (ok, menu(F9), twins())
+    ck('옛 파일을 지우지 못해도 저장은 되고 새 번호로 다룸', held == (True, ['1', 'vk5Dsc043'], ['vk5Dsc043.dat', 'vk78sc043.dat'])
+       and g.combo(F9) == ['SendText|fake-PICKED-2'], held)
+    ok = g.pick(g.picki, *press(APPS9))
+    g.click(g.bt['저장'])
+    ck('그 키를 다시 저장하면 남아 있던 옛 파일을 치움', ok and menu(F9) == ['1', 'vk5Dsc043'] and twins() == ['vk5Dsc043.dat']
+       and g.combo(F9) == ['SendText|fake-PICKED-2'], (ok, menu(F9), twins()))
+    ok = g.pick(g.picki, *press(F9))
+    g.click(g.bt['저장'])
+    ck('보통 키로 되돌려 둠', ok and menu(F9) == ['0', 'vk78sc043'] and twins() == ['vk78sc043.dat'], (ok, menu(F9), twins()))
+
     # --- 잠시 꺼 둔 동안
     g.cmd(5)
     ok = g.pick(g.picki, *press(KL))

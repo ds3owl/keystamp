@@ -158,10 +158,17 @@ def until(cond, wait=20):
     return cond()
 
 
+def uninstallers(folder):
+    try: return sorted(os.path.join(folder, n) for n in os.listdir(folder) if re.match(r'(?i)unins\d{3}\.exe$', n))
+    except OSError: return []
+
+
 def uninstall(folder):
-    un = os.path.join(folder, 'unins000.exe')
-    code = run([un] + SILENT) if os.path.exists(un) else -1
-    until(lambda: not os.path.exists(exe(folder)), 30)
+    un = uninstallers(folder)
+    code = run([un[-1]] + SILENT) if un else -1
+    # 제거 프로그램은 임시 사본이 제 파일(unins000.exe, .dat)을 맨 나중에 지운다. 그것까지 없어진 뒤에 돌아와야, 바로 이어서 같은 폴더에
+    # 설치할 때 새 제거 프로그램이 unins001 로 만들어지지 않는다 (12-28: 바쁜 PC 에서 한 번 그렇게 되어 시험 흔적이 남았다)
+    until(lambda: not os.path.exists(exe(folder)) and not uninstallers(folder), 30)
     return code
 
 
@@ -335,7 +342,7 @@ try:
 finally:
     stop()
     for folder in (APP2, APP, DEFAULT, REAL):
-        if os.path.exists(os.path.join(folder, 'unins000.exe')): uninstall(folder)
+        if uninstallers(folder): uninstall(folder)
     stop()
     print('뒷정리')
     check('시험이 켠 프로그램이 남아 있지 않음', not mine(), mine())

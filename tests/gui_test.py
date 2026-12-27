@@ -361,8 +361,14 @@ try:
     ck('파일에 내용과 이름이 그대로 보이지 않음', not any(x.encode(c) in raw for x in ('123456', '110-222', 'new-A', 'two-2', '새 이름', '계좌번호') for c in ('utf-8', 'utf-16-le')))
     g.row(4); g.click('지우기', .3); ok = answer(False)
     ck('지울지 묻고, 아니요면 그대로', ok and 'vk78sc043.dat' in dats() and g.count == 5, dats())
+    put('vk5Dsc043.dat', '옛것\nstale-9')      # 같은 자리에 남은 옛 파일 (키 번호가 바뀌어 다시 저장했는데 옛 파일을 지우지 못했을 때)
+    with open(os.path.join(D, 'vk5Dsc043.dat'), 'rb'):       # 그 옛 파일을 다른 프로그램이 잡고 있어 지워지지 않는 동안
+        g.row(4); g.click('지우기', .3); ok = answer(True)
+        stuck = (ok, [f for f in dats() if 'sc043' in f.lower()], g.count, g.status, reveal('vk78sc043.dat') is not None)
+    ck('남은 옛 파일을 지우지 못하면 알리고, 지금 내용은 그대로 둠',
+       stuck == (True, ['vk5Dsc043.dat', 'vk78sc043.dat'], 5, 'F9에 넣은 내용을 지우지 못했습니다.', True), stuck)
     g.row(4); g.click('지우기', .3); ok = answer(True)
-    ck('예면 지움', ok and 'vk78sc043.dat' not in dats() and g.count == 4 and g.status == 'F9에 넣은 내용을 지웠습니다.', (dats(), g.count, g.status))
+    ck('예면 지움 (같은 자리에 남은 옛 파일도)', ok and not [f for f in dats() if 'sc043' in f.lower()] and g.count == 4 and g.status == 'F9에 넣은 내용을 지웠습니다.', (dats(), g.count, g.status))
 
     # --- 창을 다시 열 때와 닫을 때
     g.row(0); settext(g.ed[1], 'typing-now'); w0 = g.w

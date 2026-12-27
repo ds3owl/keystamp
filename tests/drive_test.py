@@ -11,9 +11,10 @@ import ctypes as C, ctypes.wintypes as W, os, shutil, subprocess, sys, time
 exe, script = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, 'td_drive'); LOG = os.path.join(HERE, 'drive_log.txt'); INC = os.path.join(HERE, 'drive_inc.ahk'); SINK = os.path.join(HERE, 'drive_sink.ahk')
-TXT, TWO, MENU = 'fake-CONTENT-123', 'fake-TWO-456', 'fake-MENU-789'
+TXT, TWO, MENU, MENU2 = 'fake-CONTENT-123', 'fake-TWO-456', 'fake-MENU-789', 'fake-MENUVK-321'
 CK, HK, DK, TK = (0x97, 0x76), (0x98, 0x6E), (0x99, 0x6D), (0xD8, 0x6C)    # 내용 키, 누르고 있을 키, 둘째 내용 키, '타자'로 세는 키. 실제 키보드에 없는 자리만 쓴다
 MK = (0x97, 0x15D)                                                          # 메뉴 키 자리의 내용 키. 키 번호는 메뉴 키(vk5D)가 아니다
+MV = (0x97, 0x6B)                                                           # 넣어 둘 때의 키 번호가 메뉴 키(vk5D)인 다른 자리. 시험이 보내는 키 번호는 vk97 이다
 RK = (0xA3, 0x11D)                                                          # 오른쪽 Ctrl. Ctrl 같은 키를 누르고 있을 키로 쓰는 경우의 시험에만 쓴다
 u = C.WinDLL('user32', use_last_error=True); k32 = C.WinDLL('kernel32', use_last_error=True)
 u.GetForegroundWindow.restype = W.HWND
@@ -68,12 +69,12 @@ def fg_exe():
 pr = None
 
 
-def start(type_ms=0, **ini):
-    """type_ms: 글을 써 넣는 데 걸리는 시간을 흉내 낸다 (그동안 누른 키는 줄을 선다)"""
+def start(type_ms=0, mv=0x5D, **ini):
+    """type_ms: 글을 써 넣는 데 걸리는 시간을 흉내 낸다 (그동안 누른 키는 줄을 선다). mv: SC06B 자리의 키를 넣어 둘 때의 키 번호"""
     global pr
     stop()
     shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
-    for name, s in (('vk97sc076', '첫째\n' + TXT), ('vk99sc06D', '둘째\n' + TWO), ('vk97sc15D', '메뉴 키 자리\n' + MENU)):
+    for name, s in (('vk97sc076', '첫째\n' + TXT), ('vk99sc06D', '둘째\n' + TWO), ('vk97sc15D', '메뉴 키 자리\n' + MENU), ('vk%02Xsc06B' % mv, '메뉴 키로 바뀐 키\n' + MENU2)):
         open(os.path.join(D, name + '.dat'), 'wb').write(protect(s))
     conf = dict(Key='vk98sc06E', AutoStart='0', Lang='ko'); conf.update(ini)
     open(os.path.join(D, 'settings.ini'), 'w', encoding='utf-16').write('[General]\n' + ''.join('%s=%s\n' % kv for kv in conf.items()))
@@ -234,6 +235,19 @@ try:
     run('글자를 막 친 뒤의 메뉴 키 자리는 누름과 뗌이 모두 그대로 통과',
         lambda: (tap(TK, .03), tap(MK, .08)),
         lambda g: g == ['Pass|SC15D', 'PassUp|SC15D'])
+    # --- 넣어 둘 때의 키 번호가 메뉴 키(vk5D)인 다른 자리: 다른 프로그램이 메뉴 키로 바꿔 보내는 키. 메뉴 키 자리와 똑같이 다룬다
+    run('메뉴 키로 바뀐 키를 길게: 한 번 써지고 누름도 뗌도 통과하지 않음',
+        lambda: hold(MV, 1.0, repeat=.3),
+        lambda g: g == ['SendText|' + MENU2])
+    run('고른 키를 누른 채 메뉴 키로 바뀐 키: 한 번 써지고 누름도 뗌도 통과하지 않음',
+        lambda: (down(HK), time.sleep(.09), tap(MV, .08), time.sleep(.05), up(HK)),
+        lambda g: g == ['SendText|' + MENU2])
+    run('메뉴 키로 바뀐 키를 짧게 치면 메뉴 키로 한 번만 나감 (그 자리의 원래 키로 나가지 않고, 막아 둔 누름의 뗌이 따로 나가지 않음)',
+        lambda: tap(MV, .08),
+        lambda g: g == ['Send|{vk5DSC06B}'])
+    run('글자를 막 친 뒤의 메뉴 키로 바뀐 키는 누름과 뗌이 모두 그대로 통과',
+        lambda: (tap(TK, .03), tap(MV, .08)),
+        lambda g: g == ['Pass|SC06B', 'PassUp|SC06B'])
     # --- 잠시 끄기
     hw = main_window()
     run('잠시 끄면 길게 눌러도 써지지 않고 키가 그대로 통과',
@@ -246,6 +260,38 @@ try:
         lambda: (u.PostMessageW(W.HWND(hw), 0x5555, 0, 0), time.sleep(.4), hold(CK, .45)),
         lambda g: g == ['Paused|0', 'SendText|' + TXT], tries=1)
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (기본 설정)', e, flush=True)
+
+    # --- 같은 자리가 보통 키였다가 메뉴 키가 되거나 그 반대가 될 때 (다른 프로그램이 그 키를 메뉴 키로 바꿔 보내기 시작하거나 그만둔 뒤 다시 저장).
+    #     보통 키는 누름을 막아도 뗌은 통과시키고, 메뉴 키는 뗌도 막는다. 처음에 보통 키로 걸렸던 자리도 메뉴 키가 되면 뗌을 막아야 한다
+    start(mv=0x99)
+    hw = main_window()
+
+    def role(name, vk, how, want):
+        n = len(log()); u.PostMessageW(W.HWND(hw), 0x5557, vk, how); got = None
+        for _ in range(40):
+            time.sleep(.1)
+            got = ([x for x in log()[n:] if x.startswith('Role|')] or [None])[-1]
+            if got: break
+        res.append(got == want); print('통과' if got == want else '실패', name, '' if got == want else got, flush=True)
+
+    plain = lambda g: g == ['SendText|' + MENU2, 'PassUp|SC06B']
+    run('보통 키로 넣어 둔 자리: 길게 누르면 써지고 뗌은 막지 않음',
+        lambda: hold(MV, 1.0, repeat=.3), plain)
+    role('그 자리를 메뉴 키로 다시 저장', 0x5D, 0, 'Role|1')
+    run('보통 키였던 자리가 메뉴 키가 된 뒤: 길게 누르면 써지고 누름도 뗌도 통과하지 않음',
+        lambda: hold(MV, 1.0, repeat=.3),
+        lambda g: g == ['SendText|' + MENU2])
+    run('그 뒤 짧게 치면 메뉴 키로 한 번만 나감',
+        lambda: tap(MV, .08),
+        lambda g: g == ['Send|{vk5DSC06B}'])
+    role('지웠다가 보통 키로 다시 넣음', 0x99, 1, 'Role|0')
+    run('다시 보통 키가 된 뒤: 길게 누르면 써지고 뗌은 막지 않음',
+        lambda: hold(MV, 1.0, repeat=.3), plain)
+    role('지웠다가 메뉴 키로 다시 넣음', 0x5D, 1, 'Role|1')
+    run('지웠다가 메뉴 키로 다시 넣은 뒤: 길게 누르면 써지고 누름도 뗌도 통과하지 않음',
+        lambda: hold(MV, 1.0, repeat=.3),
+        lambda g: g == ['SendText|' + MENU2])
+    e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (메뉴 키와 보통 키를 오간 뒤)', e, flush=True)
 
     # --- 길게 누르기를 끈 설정
     start(LongPress='0')
@@ -328,7 +374,7 @@ try:
     released('긴 글을 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (써 넣는 중에 다시 누름)', e, flush=True)
 finally:
-    for key in (CK, HK, DK, TK, MK, RK): up(key)
+    for key in (CK, HK, DK, TK, MK, MV, RK): up(key)
     time.sleep(.2)
     stop()
     sink.kill()

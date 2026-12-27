@@ -29,8 +29,8 @@ def read(p):
     except OSError: return []
 
 
-def ini(k):
-    try: raw = open(INI, 'rb').read()
+def ini(k, path=None):
+    try: raw = open(path or INI, 'rb').read()
     except OSError: return None
     txt = raw.decode('utf-16') if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else raw.decode('utf-8', 'replace')
     for line in txt.splitlines():
@@ -52,10 +52,13 @@ def windows(pid):
     return found
 
 
-def start(*args):
-    pr = subprocess.Popen([exe, '/include', INC, script, D] + list(args), env=dict(os.environ, QI_TEST_OUT=LOG))
+def start_in(d, *args):
+    pr = subprocess.Popen([exe, '/include', INC, script, d] + list(args), env=dict(os.environ, QI_TEST_OUT=LOG))
     procs.append(pr)
     return pr
+
+
+def start(*args): return start_in(D, *args)
 
 
 def gone(pr, limit=8):
@@ -88,6 +91,14 @@ def state(pr):
     h = main_window(pr)
     n = len(read(LOG)); u.PostMessageW(W.HWND(h), 0x8002, 2, None); time.sleep(.5)
     got = [x for x in read(LOG)[n:] if x.startswith('State|')]
+    return got[-1].split('|')[1:] if got else None
+
+
+def cmd(pr, n, tag=None):
+    """시험용 알림을 보내고, tag 로 시작하는 줄이 새로 적혔으면 그 뒤의 값들을 돌려준다"""
+    h = main_window(pr)
+    k = len(read(LOG)); u.PostMessageW(W.HWND(h), 0x8002, n, None); time.sleep(.5)
+    got = [x for x in read(LOG)[k:] if tag and x.startswith(tag + '|')]
     return got[-1].split('|')[1:] if got else None
 
 
@@ -132,6 +143,49 @@ try:
     ck('꺼 두지 않았으면 /resume 으로 켜도 켜진 상태', (state(g) or [''])[0] == '0' and ini('Paused') == '0', (state(g), ini('Paused')))
     kill(g)
 
+    # --- 설정 파일이 서로 다른 것(설치한 것과 Store 것)끼리 자리를 이을 때: 자기 설정 파일이 아니라 끄는 쪽의 지금 상태를 잇는다
+    D2 = D + '2'; INI2 = os.path.join(D2, 'settings.ini')
+    shutil.rmtree(D2, ignore_errors=True); os.makedirs(D2)
+    open(INI2, 'w', encoding='utf-16').write('[General]\nKey=vk14sc03A\nAutoStart=0\nLang=ko\n')
+    p = start()
+    entry_shown(p)                             # 켜지기를 마친 뒤에 끈다 (켜지는 중에 끄면 시작할 때의 정리가 그것을 덮는다)
+    cmd(p, 5)                                  # 잠시 끔. 이쪽 설정 파일에 적힌다
+    q = start_in(D2)                           # 설정 창이 뜬 뒤(켜지기를 마친 뒤)의 상태를 본다. 켜지는 중에는 먼저 것을 끄며 기다리는 동안에도 알림을 받는다
+    ck('설정 파일이 다른 쪽이 자리를 이어도 꺼 둔 상태가 이어지고, 그쪽 설정에 적힘',
+       gone(p) and entry_shown(q) and (state(q) or [''])[0] == '1' and ini('Paused', INI2) == '1', (p.poll(), state(q), ini('Paused', INI2)))
+    cmd(q, 5)                                  # 다시 켬. 먼저 것의 설정 파일에는 꺼 둔 표시가 남아 있다
+    ck('(준비) 먼저 것의 설정에만 꺼 둔 표시가 남아 있음', ini('Paused') == '1' and ini('Paused', INI2) == '0', (ini('Paused'), ini('Paused', INI2)))
+    r = start()
+    ck('켜져 있는 것의 자리를 이으면, 자기 설정에 남은 표시와 상관없이 켜진 상태로 시작하고 표시를 지움',
+       gone(q) and entry_shown(r) and (state(r) or [''])[0] == '0' and ini('Paused') == '0', (q.poll(), state(r), ini('Paused')))
+    cmd(r, 5); cmd(r, 13)                      # 잠시 끄고, 상태를 적어 두지 않는 0.1.2 까지의 것처럼 만든다
+    s = start()
+    ck('상태를 적어 두지 않은 것(0.1.2 까지)의 자리를 이으면 전처럼 설정 파일을 따름',
+       gone(r) and entry_shown(s) and (state(s) or [''])[0] == '1' and ini('Paused') == '1', (r.poll(), state(s), ini('Paused')))
+    # 잠시 꺼 둔 것의 자리를 설정 파일이 다른 둘이 잇달아 이을 때: 먼저 온 쪽이 아직 켜지는 중이어도 나중 쪽이 꺼 둔 상태를 잇는다
+    D3 = D + '3'; INI3 = os.path.join(D3, 'settings.ini')
+    shutil.rmtree(D3, ignore_errors=True); os.makedirs(D3)
+    for f in (INI2, INI3): open(f, 'w', encoding='utf-16').write('[General]\nKey=vk14sc03A\nAutoStart=0\nLang=ko\n')
+    t1 = start_in(D2); t2 = start_in(D3)
+    time.sleep(7)
+    alive = [x for x in (t1, t2) if x.poll() is None]
+    ck('잠시 꺼 둔 것의 자리를 둘이 잇달아 이어도 하나만 남고 꺼 둔 상태가 이어짐',
+       gone(s) and len(alive) == 1 and (state(alive[0]) or [''])[0] == '1', (s.poll(), t1.poll(), t2.poll(), [state(x) for x in alive]))
+    s = start()                                # 그 자리를 한 번 더 이어, 잠시 꺼 둔 채로 켜진 것을 아래 시험에 쓴다
+    entry_shown(s)
+    for x in alive: gone(x)
+    shutil.rmtree(D2, ignore_errors=True); shutil.rmtree(D3, ignore_errors=True)
+
+    # --- 잠시 꺼 둔 채로 켜진 뒤에도 새 스레드는 Critical 로 시작하지 않는다
+    ck('잠시 꺼 둔 상태를 이어 켜진 뒤 새 스레드가 Critical 이 아님', cmd(s, 11, 'Crit') == ['0'], cmd(s, 11, 'Crit'))
+    kill(s)
+    e2 = start('/background', '/resume')
+    ck('업데이트 뒤 잠시 꺼 둔 채 켜진 것도 새 스레드가 Critical 이 아님', (state(e2) or [''])[0] == '1' and cmd(e2, 11, 'Crit') == ['0'], (state(e2), cmd(e2, 11, 'Crit')))
+
+    # --- 트레이 메뉴의 끝내기는 꺼 둔 표시를 지운다
+    cmd(e2, 12)
+    ck('잠시 꺼 둔 채 트레이 메뉴로 끝내면 설정의 표시를 지움', gone(e2) and ini('Paused') == '0', (e2.poll(), ini('Paused')))
+
     # --- 둘이 거의 동시에 켜질 때: 서로 물러나거나 서로 꺼서 둘 다 없어지지 않고, 둘 다 남지도 않는다
     for n in range(3):
         x = start('/background'); y = start('/background')
@@ -151,7 +205,7 @@ except Exception:
 finally:
     for pr in procs:
         if pr.poll() is None: kill(pr)
-    shutil.rmtree(D, ignore_errors=True)
+    shutil.rmtree(D, ignore_errors=True); shutil.rmtree(D + '2', ignore_errors=True); shutil.rmtree(D + '3', ignore_errors=True)
     if os.path.exists(LOG): os.remove(LOG)
 say('결과: %d/%d' % (sum(res), len(res)))
 out.close()

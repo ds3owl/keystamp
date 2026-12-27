@@ -1,4 +1,4 @@
-; Keystamp 0.1.2 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
+; Keystamp 0.1.3 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
 ;  1) 고른 키를 누른 채, 내용을 넣어 둔 키를 누른다.
 ;  2) 글자를 치다 멈춘 뒤(IdleMs) 내용을 넣어 둔 키만 살짝 길게(HoldMs) 누른다. 짧게 치면 그 키의 평소 기능이다.
 ;
@@ -52,9 +52,13 @@ if Packaged {
 ; 먼저 켜져 있는 Keystamp 가 있을 때: 자동으로 켜진 쪽은 조용히 물러난다 (먼저 켜진 쪽의 창에 치던 내용을 지우지 않는다).
 ; 직접 켠 쪽은 먼저 켜져 있던 것을 끄고 그 자리를 잇는다. 나보다 늦게 켜진 것은 세지 않는다: 둘이 거의 동시에 켜져도
 ; (설치한 것과 Store 것이 함께 자동으로 켜질 때, 바로 가기를 잇달아 두 번 눌렀을 때) 서로 물러나거나 서로 꺼서 둘 다 없어지지 않고 하나가 남는다.
+Took := 0               ; 자리를 이은 Keystamp 의 상태: 2 = 잠시 꺼 둠, 1 = 켜짐, 0 = 이은 것이 없거나 알 수 없음
 if (Others := OlderCopies()).Length {
     if Background
         ExitApp
+    Took := CopiesState(Others)
+    if Took
+        ShowState(Took) ; 먼저 것을 끄며 기다리는 동안 또 하나가 자리를 이으러 오면, 이어받은 상태를 그쪽이 본다
     CloseCopies(Others)
     Resume := true      ; 잠시 꺼 둔 채로 설정 창을 열려고 다시 켠 것일 수 있다. 꺼 둔 상태를 그대로 잇는다
 }
@@ -118,6 +122,25 @@ OlderCopies() {
         }
     DetectHiddenWindows hidden
     return found
+}
+
+; 다른 Keystamp 가 물어볼 수 있게, 잠시 꺼 두었는지를 주 창에 적어 둔다 (1 = 켜짐, 2 = 잠시 꺼 둠).
+; 설치한 것과 Store 것은 설정 파일이 따로여서, 자리를 이을 때는 자기 설정 파일이 아니라 끄는 쪽의 지금 상태를 본다.
+ShowState(state := 0) => DllCall("SetProp", "Ptr", A_ScriptHwnd, "Str", AppId "State", "Ptr", state || (Paused ? 2 : 1))
+
+; 끄려는 Keystamp 들의 상태: 하나라도 잠시 꺼 두었으면 2, 아니고 켜져 있다고 적어 둔 것이 있으면 1,
+; 적어 둔 것이 없으면 0 (0.1.2 까지는 적어 두지 않는다. 그때는 전처럼 설정 파일을 본다).
+CopiesState(list) {
+    state := 0
+    for hwnd in list
+        try {
+            s := DllCall("GetProp", "Ptr", hwnd, "Str", AppId "State", "Ptr")
+            if s = 2
+                return 2
+            if s = 1
+                state := 1
+        }
+    return state
 }
 
 ; 다른 Keystamp 를 끈다. 주 창에 닫으라고 알리면 그 스크립트가 스스로 끝난다. 3초 안에 끝나지 않으면 그대로 둔다.
@@ -276,7 +299,7 @@ Passing := Map()    ; 가로채지 않고 통과시킨 뒤 아직 눌려 있는 
 LastChar := 0       ; 마지막으로 글자를 친 때
 Paused := false     ; 잠시 꺼 두었는가
 MenuKey := "SC15D"  ; 메뉴 키의 자리
-MenuTaken := false  ; 메뉴 키의 마지막 누름을 우리가 막았는가 (MenuUp)
+MenuTaken := Map()  ; 메뉴 키 → 그 키의 마지막 누름을 우리가 막았는가 (MenuUp)
 AltGrSeen := Map()  ; 자판 → 그 자판에 AltGr 이 있는가 (HasAltGr 이 한 번 알아본 것)
 
 Typing := InputHook("V L0 I1")
@@ -296,21 +319,30 @@ A_IconTip := AppId
 A_TrayMenu.Delete()
 A_TrayMenu.Add T("traySet"), (*) => ShowEntry()
 A_TrayMenu.Add T("trayPause"), TogglePause
-A_TrayMenu.Add T("trayExit"), (*) => ExitApp()
+A_TrayMenu.Add T("trayExit"), QuitApp
 A_TrayMenu.Default := T("traySet")
 A_TrayMenu.ClickCount := 1             ; 트레이 그림을 한 번만 눌러도 설정 창이 열린다
 OnMessage 0x211, MenuOpens             ; 이 프로그램의 메뉴가 열리기 시작할 때 (WM_ENTERMENULOOP)
 
-; 잠시 꺼 둔 상태는 켜져 있던 것의 자리를 이을 때만 되살린다 (Resume). 끝낸 뒤 다시 켜거나 윈도우를 켤 때는 늘 켜진 상태로 시작한다.
-if Conf("Paused") = "1" {
-    if Resume
-        TogglePause()
-    else
-        SetConf("Paused", "0")
-}
+; 잠시 꺼 둔 상태는 켜져 있던 것의 자리를 이을 때만 되살린다. 끝낸 뒤 다시 켜거나 윈도우를 켤 때는 늘 켜진 상태로 시작한다.
+; 자리를 이은 것이 제 상태를 적어 두었으면 그것을 따르고(Took), 아니면 설정 파일을 본다 (업데이트 뒤 다시 켜질 때와 0.1.2 까지의 것을 이을 때).
+if Took = 2 || (Took = 0 && Resume && Conf("Paused") = "1") {
+    TogglePause()
+    Critical "Off"      ; TogglePause 가 켠 Critical 이 시작 스레드에 남으면, 그 뒤에 생기는 스레드가 모두 Critical 로 시작한다
+} else if Conf("Paused") = "1"
+    SetConf("Paused", "0")
+ShowState()
 
 if !Background      ; 직접 켰으면 설정 창을 연다. 이미 켜져 있을 때 다시 켜도 설정 창이 열린다
     ShowEntry()
+
+; 트레이 메뉴의 끝내기. 잠시 꺼 둔 표시를 지우고 끝낸다 (끝낸 뒤 다시 켜면 늘 켜진 상태로 시작한다).
+; 다른 Keystamp 가 자리를 이으려고 끌 때(CloseCopies)와 업데이트가 끌 때는 여기를 거치지 않으므로 표시가 남는다.
+QuitApp(*) {
+    if Paused
+        SetConf("Paused", "0")
+    ExitApp
+}
 
 ; 잠시 끄기와 다시 켜기
 TogglePause(*) {
@@ -322,6 +354,7 @@ TogglePause(*) {
     Paused := !Paused
     Suspend Paused
     SetConf("Paused", Paused ? "1" : "0")
+    ShowState()
     TrigDown := false
     Holding.Clear()
     if Paused
@@ -509,13 +542,17 @@ NewItem(vk, sc, name := "") => {id: Format("vk{:02X}sc{:03X}", vk, sc), sc: Form
     key: KeyName(vk, sc), name: name}
 
 ; 저장해 둔 키들을 읽어 지켜보기 시작한다
+; 같은 자리의 파일이 둘이면 (키 번호가 바뀌어 다시 저장했는데 옛 파일을 지우지 못했을 때) 나중에 저장한 것을 쓴다.
+; 옛 파일은 여기서 지우지 않는다. 그 키를 다시 저장하거나 지울 때 치운다 (DropFiles)
 LoadItems() {
+    newest := Map()
     loop files DataDir "\*.dat" {
         if !RegExMatch(A_LoopFileName, "i)^vk([0-9a-f]{2})sc([0-9a-f]{3})\.dat$", &m)
             continue
         item := NewItem(Integer("0x" m[1]), Integer("0x" m[2]))
-        if !item.scn
+        if !item.scn || newest.Get(item.sc, 0) >= A_LoopFileTimeModified
             continue
+        newest[item.sc] := A_LoopFileTimeModified
         data := LoadData(item.id)
         item.name := data ? data.name : ""
         Items[item.sc] := item
@@ -529,26 +566,28 @@ LoadItems() {
 ; 뗌 쪽은 ~ 를 붙여 그 키의 평소 기능을 막지 않는다. ~ 를 빼면 안 된다: ~ 없는 뗌 단축키가 받아지는 동안에는
 ; AutoHotkey 가 우리가 가로채지 않은 누름까지 막아서, 그 키를 평소처럼 칠 수 없다.
 ; 메뉴 키만은 누름을 막았을 때 뗌도 막아야 해서, 그때만 받아지는 ~ 없는 쪽(MenuUp)을 앞에 하나 더 둔다.
+; 조건은 보통 키의 것과 메뉴 키의 것을 모든 키에 늘 같은 순서로 만들어 두고, 지금 맞는 쪽만 켠다.
+; AutoHotkey 는 만든 순서대로 물어보고 꺼 둔 것은 건너뛴다. 그래서 같은 자리가 보통 키였다가 메뉴 키가 되어도
+; (다른 프로그램이 그 키를 메뉴 키로 바꿔 보내기 시작한 뒤 다시 저장했을 때) MenuUp 이 SawUp 보다 먼저 물어진다.
 ; 부를 함수와 켬/끔을 매번 함께 준다. 이 키가 전에 누르고 있을 키였으면 같은 이름의 단축키가 꺼진 채 남아 있고
 ; 부를 함수도 그때 것이어서, 하나라도 빼면 뗀 신호를 받지 못한다.
 Watch(sc, on := true) {
-    static made := Map()
-    if !on && !made.Has(sc)
-        return
-    state := on ? "On" : "Off"
-    isMenu := sc = MenuKey
-    HotIf isMenu ? MenuReady : Ready
-    Hotkey "*" sc, OnCombo.Bind(sc), state " T2"   ; T2: 써 넣는 중에 같은 키를 한 번 더 누른 것도 받는다 (Restore 가 줄에 선 알림을 처리할 때)
-    HotIf isMenu ? MenuCanHold : CanHold
-    Hotkey "*" sc, OnLetter.Bind(sc), state
-    if isMenu {
-        HotIf MenuUp
-        Hotkey "*" sc " up", KeyUp.Bind(sc), state
-    }
+    asMenu := on && IsMenuKey(sc), asPlain := on && !asMenu
+    HotIf Ready
+    Hotkey "*" sc, OnCombo.Bind(sc), (asPlain ? "On" : "Off") " T2"  ; T2: 써 넣는 중에 같은 키를 한 번 더 누른 것도 받는다 (Restore 가 줄에 선 알림을 처리할 때)
+    HotIf CanHold
+    Hotkey "*" sc, OnLetter.Bind(sc), asPlain ? "On" : "Off"
+    HotIf MenuReady
+    Hotkey "*" sc, OnCombo.Bind(sc), (asMenu ? "On" : "Off") " T2"
+    HotIf MenuCanHold
+    Hotkey "*" sc, OnLetter.Bind(sc), asMenu ? "On" : "Off"
+    HotIf MenuUp
+    Hotkey "*" sc " up", KeyUp.Bind(sc), asMenu ? "On" : "Off"
     HotIf SawUp
-    Hotkey "~*" sc " up", KeyUp.Bind(sc), state
+    Hotkey "~*" sc " up", KeyUp.Bind(sc), on ? "On" : "Off"
     HotIf
-    made[sc] := true
+    if !asMenu && MenuTaken.Has(sc)
+        MenuTaken.Delete(sc)
 }
 
 ; 이 키를 누르고 있을 키로 쓸 수 없는 까닭. 쓸 수 있으면 빈 글.
@@ -922,15 +961,11 @@ SawUp(name) {
 ; 메뉴 키(스페이스 오른쪽의 바로 가기 메뉴 키)의 조건들. 윈도우는 이 키를 뗀 신호만 받아도 바로 가기 메뉴를 연다.
 ; 그래서 이 키는 마지막 누름을 우리가 막았는지 적어 두고, 막았으면 뗌도 막는다. 누름이 올 때마다 Ready, CanHold 순서로 물어보고
 ; 둘 다 아니라고 하면 누름은 지나가므로, 마지막 답이 곧 '막았는가'이다.
-MenuReady(name) {
-    global MenuTaken := Ready(name)
-    return MenuTaken
-}
-MenuCanHold(name) {
-    global MenuTaken := CanHold(name)
-    return MenuTaken
-}
-MenuUp(name) => MenuTaken && SawUp(name)
+; 메뉴 키인가는 자리(SC15D)와 키 번호(vk5D) 둘로 본다. 다른 프로그램이 다른 키를 메뉴 키로 바꿔 보내면 자리 번호가 다를 수 있다.
+IsMenuKey(sc) => sc = MenuKey || (Items.Has(sc) && Items[sc].vk = 0x5D)
+MenuReady(name) => MenuTaken[SubStr(name, 2)] := Ready(name)
+MenuCanHold(name) => MenuTaken[SubStr(name, 2)] := CanHold(name)
+MenuUp(name) => MenuTaken.Get(SubStr(LTrim(name, "~*"), 1, 5), false) && SawUp(name)    ; name 은 "*SC15D up" 꼴
 
 ; 그 자리의 키가 지금 키보드로 직접 누르고 있는 것으로 보이면, 그렇게 보이는 이름. 아니면 "".
 ; AutoHotkey 는 누른 상태를 키 번호로 적어 두는데, 같은 자리라도 자판과 NumLock 에 따라 키 번호가 달라서 몇 가지 이름으로 물어본다.
@@ -1137,7 +1172,9 @@ TapKey(sc, numLock := GetKeyState("NumLock", "T")) {
     static pad := Map(0x47, 0x67, 0x48, 0x68, 0x49, 0x69, 0x4B, 0x64, 0x4C, 0x65, 0x4D, 0x66,
         0x4F, 0x61, 0x50, 0x62, 0x51, 0x63, 0x52, 0x60, 0x53, 0x6E)
     n := Integer("0x" SubStr(sc, 3))
-    if pad.Has(n) && numLock
+    if sc != MenuKey && IsMenuKey(sc)
+        Send "{vk5D" sc "}"            ; 다른 자리로 온 메뉴 키. 자리 번호만 보내면 AutoHotkey 가 그 자리의 원래 키로 보낸다 (숫자판 자리여도 같다)
+    else if pad.Has(n) && numLock
         Send "{" Format("vk{:02X}", pad[n]) sc "}"
     else if (vk := LayoutVK(n)) && IsTyping(vk) && !(vk >= 0x60 && vk <= 0x6F)
         Send "{" Format("vk{:02X}", vk) sc "}"
@@ -1386,8 +1423,7 @@ BuildEntry() {
         item := NewItem(cur.vk, cur.scn, name)
         if !SaveData(item.id, name, text)
             return Say(T("saveFail", item.key))
-        if old && old.id != item.id    ; 같은 자리의 키가 다른 번호로 저장돼 있었으면 옛 파일을 치운다
-            try FileDelete DataDir "\" old.id ".dat"
+        DropFiles(item.scn, item.id)   ; 같은 자리의 키가 다른 번호로 저장돼 있었으면 옛 파일을 치운다 (전에 지우지 못해 남은 것도)
         Items[item.sc] := item
         Watch(item.sc)
         Reset()
@@ -1401,8 +1437,9 @@ BuildEntry() {
         Entry.Opt("+OwnDialogs")
         if MsgBox(T("askDelete", item.key), AppId, "YesNo Icon? Default2") != "Yes"
             return
-        try FileDelete DataDir "\" item.id ".dat"
-        if FileExist(DataDir "\" item.id ".dat")
+        ; 같은 자리에 옛 파일이 남아 있었으면 그것부터 지운다. 남기면 다음에 켤 때 되살아난다.
+        ; 옛 파일을 지우지 못했으면 지금 것은 그대로 둔다. 지금 것만 지워지면 다음에 켤 때 옛 내용이 그 키에 써진다
+        if DropFiles(item.scn, item.id) || DropFiles(item.scn)
             return Say(T("delFail", item.key))
         Items.Delete(item.sc)
         Watch(item.sc, false)
@@ -1526,8 +1563,11 @@ BuildEntry() {
                 return Say(T("modItem"))
             if Format("SC{:03X}", sc) = TrigHot
                 return Say(T("trigItem"))
-            Choose(Items.Get(Format("SC{:03X}", sc), NewItem(vk, sc)))
-            Say(Saved() ? T("exists", cur.key) : LongPress && Repeats(vk) ? T("repeatItem", cur.key) : "")
+            had := Items.Get(Format("SC{:03X}", sc), 0)
+            ; 이미 넣어 둔 키는 저장된 것을 그대로 고른다. 다만 그 자리가 메뉴 키였다가 아니게 되었거나 그 반대이면
+            ; (다른 프로그램이 키를 바꿔 보내기 시작했거나 그만두었을 때) 지금 온 키 번호로 고쳐서, 저장하면 그 키에 맞게 다뤄지게 한다
+            Choose(had && (had.vk = 0x5D) = (vk = 0x5D) ? had : NewItem(vk, sc, had ? had.name : ""))
+            Say(had ? T("exists", had.key) : LongPress && Repeats(vk) ? T("repeatItem", cur.key) : "")
             nameBox.Focus()
         }
     }
@@ -1646,6 +1686,18 @@ SaveData(id, name, text) {
 
 ; 읽지 못하면 0, 읽으면 {name, text}
 LoadData(id) => LoadFile(DataDir "\" id ".dat")
+
+; 그 자리(scn)에 저장된 파일을 지운다. keep 은 남길 것의 이름(id). 지우지 못한 것의 수를 돌려준다
+DropFiles(scn, keep := "") {
+    left := 0
+    loop files DataDir "\vk??sc" Format("{:03X}", scn) ".dat" {
+        if A_LoopFileName = keep ".dat" || !(A_LoopFileName ~= "i)^vk[0-9a-f]{2}sc[0-9a-f]{3}\.dat$")
+            continue
+        try FileDelete A_LoopFileFullPath
+        left += !!FileExist(A_LoopFileFullPath)
+    }
+    return left
+}
 
 LoadFile(path) {
     try blob := FileRead(path, "RAW")

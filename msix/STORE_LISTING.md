@@ -83,8 +83,9 @@ Free and open source (MIT). English and Korean.
 
 **Search terms** (max 7): text expander · snippets · hotkey · long press · type text with one key · text replacement · email address shortcut
 
-**What's new** (0.1.2):
+**What's new** (0.1.3):
 Fixes only.
-• The Menu key as a key that has text: the shortcut menu no longer opens after your text is typed.
+• The Menu key as a key that has text: the shortcut menu no longer opens after your text is typed. A key that arrives as the Menu key from another position, for example from a key remapping program, is handled the same way. If such a key already has text, choose the key again and save.
 • If you open Keystamp again while it is paused, it stays paused.
+• If the installer version and the Store version are both on one PC and both are 0.1.3 or later, the one you open takes over Pause from the one that was running.
 • If the Keystamp data folder is deleted while Keystamp runs, saving text or settings makes the folder again.

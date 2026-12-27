@@ -84,6 +84,23 @@ T_Cmd(wp, lp, *) {
         case 10:                   ; 8 로 해 둔 것을 푼다
             if Holding.Has(sc)
                 Holding.Delete(sc)
+        case 11:                   ; 새로 생긴 스레드가 Critical 로 시작하는지 적는다 (이 알림을 받은 스레드가 새 스레드이다)
+            T_Log("Crit|" A_IsCritical)
+        case 12:                   ; 트레이 메뉴의 끝내기를 고른다 (메뉴 항목을 고르면 윈도우가 보내는 알림을 그대로 보낸다)
+            m := A_TrayMenu.Handle
+            loop DllCall("GetMenuItemCount", "Ptr", m, "Int") {
+                buf := Buffer(600, 0)
+                DllCall("GetMenuStringW", "Ptr", m, "UInt", A_Index - 1, "Ptr", buf, "Int", 290, "UInt", 0x400)
+                if StrGet(buf) = T("trayExit") {
+                    DllCall("PostMessage", "Ptr", A_ScriptHwnd, "UInt", 0x111, "Ptr", DllCall("GetMenuItemID", "Ptr", m, "Int", A_Index - 1, "UInt"), "Ptr", 0)
+                    return 1
+                }
+            }
+            T_Log("NoExitItem")
+        case 13:                   ; 주 창에 적어 둔 상태를 지운다 (상태를 적어 두지 않는 0.1.2 까지의 것처럼)
+            DllCall("RemoveProp", "Ptr", A_ScriptHwnd, "Str", AppId "State", "Ptr")
+        case 14:                   ; 이 자리의 키를 메뉴 키로 다루는지 적는다
+            T_Log("Menu|" IsMenuKey(sc) "|" (Items.Has(sc) ? Items[sc].id : ""))
     }
     return 1
 }

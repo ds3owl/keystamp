@@ -22,7 +22,7 @@ name = 'qi_test_%d' % os.getpid()
 desk = u.CreateDesktopW(name, None, None, 0, 0x10000000, None)
 if not desk:
     print('데스크톱을 만들지 못함', C.get_last_error()); sys.exit(2)
-out = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'desk_out.txt')
+out = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'desk_out_%s.txt' % os.path.splitext(os.path.basename(sys.argv[1]))[0])   # 시험마다 따로 두어 여럿을 함께 돌릴 수 있다
 if os.path.exists(out): os.remove(out)
 cmd = subprocess.list2cmdline([sys.executable, '-X', 'utf8'] + sys.argv[1:] + [out])
 si = SI(); si.cb = C.sizeof(SI); si.desk = 'WinSta0\\' + name

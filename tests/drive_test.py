@@ -15,6 +15,7 @@ TXT, TWO, MENU, MENU2 = 'fake-CONTENT-123', 'fake-TWO-456', 'fake-MENU-789', 'fa
 CK, HK, DK, TK = (0x97, 0x76), (0x98, 0x6E), (0x99, 0x6D), (0xD8, 0x6C)    # 내용 키, 누르고 있을 키, 둘째 내용 키, '타자'로 세는 키. 실제 키보드에 없는 자리만 쓴다
 MK = (0x97, 0x15D)                                                          # 메뉴 키 자리의 내용 키. 키 번호는 메뉴 키(vk5D)가 아니다
 MV = (0x97, 0x6B)                                                           # 넣어 둘 때의 키 번호가 메뉴 키(vk5D)인 다른 자리. 시험이 보내는 키 번호는 vk97 이다
+SK = (0xA1, 0x136)                                                          # 오른쪽 Shift. 고른 키와 함께 더 누르는 키로만 쓴다
 RK = (0xA3, 0x11D)                                                          # 오른쪽 Ctrl. Ctrl 같은 키를 누르고 있을 키로 쓰는 경우의 시험에만 쓴다
 u = C.WinDLL('user32', use_last_error=True); k32 = C.WinDLL('kernel32', use_last_error=True)
 u.GetForegroundWindow.restype = W.HWND
@@ -358,6 +359,39 @@ try:
         lambda: tap(RK, .08),
         lambda g: g == [])
     released('끝난 뒤 Ctrl 이 눌린 채로 남지 않음')
+    # --- 고른 키와 넣어 둔 키가 들어 있는 다른 단축키 (Windows+Shift+S 나, 키보드와 마우스의 단추가 한꺼번에 보내는 Ctrl+C 같은 것). 가로채지 않는다
+    passed = lambda g: g == ['Pass|SC076']
+    run('Ctrl 과 Shift 를 누른 채 넣어 둔 키: 써지지 않고 단축키로 지나감',
+        lambda: (down(RK), time.sleep(.2), down(SK), time.sleep(.2), tap(CK, .08), time.sleep(.1), up(SK), up(RK)), passed)
+    run('Shift 를 먼저 누르고 Ctrl 을 눌러도 같음',
+        lambda: (down(SK), time.sleep(.2), down(RK), time.sleep(.2), tap(CK, .08), time.sleep(.1), up(RK), up(SK)), passed)
+    run('Ctrl, Shift, 넣어 둔 키가 틈 없이 한꺼번에 옴 (키보드의 캡처 단추): 지나감',
+        lambda: send((RK, True), (SK, True), (CK, True), (CK, False), (SK, False), (RK, False)), passed)
+    run('Ctrl 과 넣어 둔 키가 틈 없이 한꺼번에 옴: 지나감',
+        lambda: send((RK, True), (CK, True), (CK, False), (RK, False)), passed)
+    for ms in (2, 6, 12):
+        run('Ctrl 과 넣어 둔 키가 0.0%02d초 틈으로 옴: 지나감' % ms,
+            lambda: (down(RK), time.sleep(ms / 1000), down(CK), time.sleep(ms / 1000), up(CK), time.sleep(ms / 1000), up(RK)), passed)
+    run('단축키로 지나간 키를 계속 누른 채 Shift 를 먼저 떼도, 반복 신호로 내용이 써지지 않음',
+        lambda: (down(RK), time.sleep(.2), down(SK), time.sleep(.1), down(CK), time.sleep(.3), up(SK), [(down(CK), time.sleep(.04)) for _ in range(12)], up(CK), up(RK)),
+        lambda g: g == ['Pass|SC076'] * 13)
+    run('그 바로 뒤에 Ctrl 만 누른 채 넣어 둔 키: 전처럼 써짐',
+        lambda: (down(RK), time.sleep(.2), down(SK), time.sleep(.1), tap(CK, .05), up(SK), time.sleep(.05), tap(CK, .06), time.sleep(.2), up(RK)),
+        lambda g: g == ['Pass|SC076', LIFT, 'SendText|' + TXT, BACK, FORGET])
+    released('단축키들이 지나간 뒤에도 Ctrl 이 눌린 채로 남지 않음')
+    # --- 길게 누르는지 기다리는 동안 온 것. 고른 키까지 받아 두었다가 온 순서 그대로 다시 보낸다
+    mod = lambda key, how: 'Mod|{Blind}{vk%02Xsc%03X %s}' % (key[0], key[1], how)
+    run('넣어 둔 키를 누르고 있는 동안 단축키(Ctrl+Shift+다른 넣어 둔 키)가 한꺼번에 옴: 써지지 않고 순서 그대로 나감',
+        lambda: (down(CK), time.sleep(.1), send((RK, True), (SK, True), (DK, True), (DK, False), (SK, False), (RK, False)), time.sleep(.05), up(CK)),
+        lambda g: len(g) == 7 and is_tap(g[0]) and g[1:] == [mod(RK, 'DownR'), mod(SK, 'DownR')] + again(DK) + [mod(SK, 'up'), mod(RK, 'up')])
+    run('Ctrl+다른 넣어 둔 키만 한꺼번에 와도 같음',
+        lambda: (down(CK), time.sleep(.1), send((RK, True), (DK, True), (DK, False), (RK, False)), time.sleep(.05), up(CK)),
+        lambda g: len(g) == 5 and is_tap(g[0]) and g[1:] == [mod(RK, 'DownR')] + again(DK) + [mod(RK, 'up')])
+    released('받아 두었다가 다시 보낸 뒤에도 Ctrl 이 눌린 채로 남지 않음')
+    run('넣어 둔 키를 누르고 있는 동안 손으로 Ctrl 을 누르고 다른 넣어 둔 키를 누름: 먼저 누른 키가 나가고 내용이 써짐',
+        lambda: (down(CK), time.sleep(.04), down(RK), time.sleep(.2), tap(DK, .08), time.sleep(.2), up(RK), time.sleep(.05), up(CK)),
+        lambda g: is_tap(g[0]) and [x for x in g[1:] if x != mod(RK, 'up')] == [mod(RK, 'DownR'), LIFT, 'SendText|' + TWO, BACK, FORGET])
+    released('그 뒤에도 Ctrl 이 눌린 채로 남지 않음')
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (Ctrl 을 누르고 있을 키로)', e, flush=True)
 
     # --- 긴 글을 써 넣는 중에(0.4초 걸리는 것으로 흉내) 같은 키를 한 번 더 누름. 둘째 누름도 써진다
@@ -366,6 +400,10 @@ try:
         lambda: (down(RK), time.sleep(.3), tap(CK, .06), time.sleep(.1), tap(CK, .06), time.sleep(1.0), up(RK)),
         lambda g: g == [LIFT, 'SendText|' + TXT, 'SendText|' + TXT, BACK, FORGET], settle=.9)
     released('두 번 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
+    run('써 넣는 중에 Ctrl 을 떼고, 단추가 Ctrl+다른 넣어 둔 키를 한꺼번에 보냄: 써지지 않고 지나감',
+        lambda: (down(RK), time.sleep(.3), tap(CK, .06), time.sleep(.05), up(RK), time.sleep(.05), send((RK, True), (DK, True), (DK, False), (RK, False)), time.sleep(.6)),
+        lambda g: n_text(g) == 1 and n_text(g, TWO) == 0 and g.count('Pass|SC06D') == 1, settle=.9)
+    released('그 뒤에도 Ctrl 이 눌린 채로 남지 않음 (써 넣는 중)')
     # --- 아주 긴 글(4초 걸리는 것으로 흉내)을 쓰는 동안 그 키를 누르고 있다가 뗌. 줄에 서 있던 반복 신호로 한 번 더 써지지 않는다
     start(type_ms=4000, Key='vkA3sc11D')
     run('아주 긴 글을 쓰는 동안 누르고 있던 키의 반복 신호로 한 번 더 써지지 않음',
@@ -373,8 +411,25 @@ try:
         lambda g: g == [LIFT, 'SendText|' + TXT, BACK, FORGET], settle=.9)
     released('긴 글을 쓴 뒤에도 Ctrl 이 눌린 채로 남지 않음')
     e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (써 넣는 중에 다시 누름)', e, flush=True)
+
+    # --- Caps Lock 같은 고른 키가 들어 있는 단축키 (Tab 을 골랐을 때의 Alt+Tab, F4 를 골랐을 때의 Alt+F4). 그 키를 가로채지 않는다
+    start()
+    held = lambda key: bool(u.GetAsyncKeyState(key[0]) & 0x8000)
+    passed = lambda n: lambda g: g == ['Pass|SC06E'] * n
+    run('Ctrl 을 누른 채 고른 키: 지나감', lambda: (down(RK), time.sleep(.1), tap(HK, .08), time.sleep(.05), up(RK)), passed(1))
+    run('Ctrl 과 고른 키가 한꺼번에 옴: 지나감', lambda: send((RK, True), (HK, True), (HK, False), (RK, False)), passed(1))
+    run('Shift 와 고른 키가 한꺼번에 옴: 지나감', lambda: send((SK, True), (HK, True), (HK, False), (SK, False)), passed(1))
+    run('지나간 고른 키를 누르고 있는 동안 Ctrl 을 먼저 떼도 끝까지 지나감',
+        lambda: (down(RK), time.sleep(.1), down(HK), time.sleep(.1), up(RK), [(time.sleep(.04), down(HK)) for _ in range(5)], time.sleep(.04), up(HK)), passed(6))
+    run('그 뒤 고른 키만 누른 채 넣어 둔 키: 전처럼 써짐',
+        lambda: (down(HK), time.sleep(.09), tap(CK, .08), time.sleep(.05), up(HK)), lambda g: g == ['SendText|' + TXT])
+    run('고른 키를 누르고 있는 동안 Ctrl 을 더 눌러도 고른 키는 지나가지 않고 내용은 써짐',
+        lambda: (down(HK), time.sleep(.1), down(RK), time.sleep(.1), down(HK), time.sleep(.05), tap(CK, .08), time.sleep(.05), up(RK), time.sleep(.05), up(HK)),
+        lambda g: g == ['SendText|' + TXT])
+    ok = not held(HK) and not held(RK) and not held(SK); res.append(ok); print('통과' if ok else '실패', '끝난 뒤 눌린 채로 남은 키가 없음', flush=True)
+    e = errors(log()); res.append(not e); print('통과' if not e else '실패', '오류 없음 (고른 키가 든 단축키)', e, flush=True)
 finally:
-    for key in (CK, HK, DK, TK, MK, MV, RK): up(key)
+    for key in (CK, HK, DK, TK, MK, MV, SK, RK): up(key)
     time.sleep(.2)
     stop()
     sink.kill()

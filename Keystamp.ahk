@@ -1,4 +1,4 @@
-; Keystamp 0.1.3 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
+; Keystamp 0.1.4 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
 ;  1) 고른 키를 누른 채, 내용을 넣어 둔 키를 누른다.
 ;  2) 글자를 치다 멈춘 뒤(IdleMs) 내용을 넣어 둔 키만 살짝 길게(HoldMs) 누른다. 짧게 치면 그 키의 평소 기능이다.
 ;
@@ -22,7 +22,10 @@ IdleMs := 700       ; 마지막 글자를 친 뒤 이만큼 지나야 길게 누
 TapMs := 500        ; 고른 키를 이보다 짧게 눌렀다 떼면 그 키의 원래 기능을 한다
 StaleMs := 5000     ; 고른 키를 뗀 신호를 놓쳤을 때, 이 시간 뒤에는 누르지 않은 것으로 본다
 GoneMs := 2500      ; 누르고 있던 키의 신호가 이만큼 끊기면 뗀 것으로 본다 (뗀 신호를 놓쳤을 때)
+RepeatMs := 1100    ; 누르고 있는 키의 반복 신호가 시작되기까지 걸릴 수 있는 가장 긴 시간 (윈도우 설정에서 길어야 1초쯤)
 GraceMs := 100      ; Ctrl 같은 키를 누른 뒤 이만큼은 윈도우가 아는 상태와 맞춰 보지 않는다 (아직 반영되지 않았을 수 있다)
+BurstMs := 20       ; 다른 프로그램이 보낸 '고른 키'와 '넣어 둔 키'가 이보다 가까이 붙어 오면, 단축키 하나를 한꺼번에 보낸 것으로 본다
+BurstKeyMs := 10    ; 키보드가 보낸 두 키일 때의 같은 값. 손으로 잇달아 누를 수 있는 가장 짧은 틈보다 짧게 둔다
 QuietMs := 30       ; 길게 누르는지 기다리다 받아 둔 키를 다시 보낸 뒤, 키 신호가 이만큼 끊기면 받아 두기를 끝낸다
 Times := [200, 250, 300, 350, 400, 500, 600, 800, 1000]    ; 고를 수 있는 길게 누르는 시간
 Games := "i)steamapps|Epic Games|Riot Games|mGBA|RetroArch|Dolphin|melonDS|EmuHawk|Ryujinx"    ; 길게 누르기를 받지 않을 프로그램
@@ -274,6 +277,11 @@ TrigName := ""      ; 그런 키일 때의 이름 (예: RWin)
 TrigMask := false   ; 떼는 순간 시작 메뉴나 메뉴 줄이 열리는 키인가 (Windows, Alt)
 TrigDown := false   ; 그 키를 지금 누르고 있는가
 TrigAt := 0         ; 그 키를 누르기 시작한 때
+TrigClock := 0      ; 그 키를 누르기 시작한 때를 더 잘게 잰 것 (ClockMs)
+TrigAway := true    ; Ctrl 같은 고른 키를 마지막으로 누른 뒤에 뗐는가 (SawTrig 가 다시 누른 것과 반복 신호를 가린다)
+TrigTaken := false  ; Caps Lock 같은 고른 키의 마지막 누름을 우리가 막았는가 (TrigLetUp)
+TrigPassed := 0     ; Caps Lock 같은 고른 키를 지나가게 둔 뒤 아직 떼지 않았으면, 그 키의 신호를 마지막으로 받은 때
+TrigAsked := false  ; 지나가게 둔 누름에서 뗌의 조건(TrigLetUp)까지 물어 올 차례인가
 TrigSeen := 0       ; 그 키의 신호를 마지막으로 받은 때
 TrigUsed := false   ; 누르고 있는 동안 내용을 썼는가
 Lifted := false     ; 내용을 쓰는 동안 Ctrl 같은 고른 키를 우리가 잠깐 뗀 상태로 만들어 두었는가
@@ -295,11 +303,14 @@ Held := Map()       ; 받아 둔 것을 다시 보내며 우리가 눌러 둔 Ct
 Caught := Map()     ; 누름을 받아 둔(막은) 키 → true. 그런 키는 뗌도 우리가 다시 보낸다
 Buf := []           ; 길게 누른 것인지 정해지기 전에 받아 둔 키 신호. 정해지면 순서대로 다시 보낸다
 PacketNext := false ; 방금 받은 누름이 글자를 직접 보내는 신호(VK_PACKET)여서, 곧 이어 올 글자를 기다리는가
+DownSC := ""        ; 방금 물어본 신호가 넣어 둔 키의 누름이고 가로채지 않았으면 그 키 (SawUp)
 Passing := Map()    ; 가로채지 않고 통과시킨 뒤 아직 눌려 있는 키 → 그 키의 신호를 마지막으로 받은 때
 LastChar := 0       ; 마지막으로 글자를 친 때
 Paused := false     ; 잠시 꺼 두었는가
 MenuKey := "SC15D"  ; 메뉴 키의 자리
 MenuTaken := Map()  ; 메뉴 키 → 그 키의 마지막 누름을 우리가 막았는가 (MenuUp)
+ModNames := Map(0xA0, "LShift", 0xA1, "RShift", 0xA2, "LControl", 0xA3, "RControl",
+    0xA4, "LAlt", 0xA5, "RAlt", 0x5B, "LWin", 0x5C, "RWin")    ; 원래 누른 채 쓰는 키들
 AltGrSeen := Map()  ; 자판 → 그 자판에 AltGr 이 있는가 (HasAltGr 이 한 번 알아본 것)
 
 Typing := InputHook("V L0 I1")
@@ -601,32 +612,95 @@ TriggerProblem(vk, sc) {
 
 ; 누르고 있을 키를 정한다. 쓸 수 없는 값이면 아무것도 바꾸지 않고 false 를 돌려준다.
 SetTrigger(spec, save := true) {
-    global Trigger, TrigHot, TrigVK, TrigSC, TrigKeys, TrigMod, TrigName, TrigMask, TrigDown, KeyDropped, Pressed, Marked
-    static mods := Map(0xA0, "LShift", 0xA1, "RShift", 0xA2, "LControl", 0xA3, "RControl",
-        0xA4, "LAlt", 0xA5, "RAlt", 0x5B, "LWin", 0x5C, "RWin")
+    global Trigger, TrigHot, TrigVK, TrigSC, TrigKeys, TrigMod, TrigName, TrigMask, TrigDown, TrigTaken, TrigAway, TrigPassed, TrigAsked, KeyDropped, Pressed, Marked
     if !RegExMatch(spec, "i)^vk([0-9a-f]{1,2})sc([0-9a-f]{1,3})$", &m)
         return false
     vk := Integer("0x" m[1]), sc := Integer("0x" m[2])
     if TriggerProblem(vk, sc) != ""
         return false
     hot := sc ? Format("SC{:03X}", sc) : Format("vk{:02X}", vk)
-    HotIf
-    for name in TrigKeys
-        Hotkey name, "Off"
+    if TrigKeys.Length
+        WatchTrigger("Off")
     Trigger := Format("vk{:02X}sc{:03X}", vk, sc), TrigHot := hot, TrigVK := vk, TrigSC := sc, TrigDown := false
     Pressed := false, Marked := false
-    TrigMod := mods.Has(vk), TrigName := TrigMod ? mods[vk] : ""
+    TrigMod := ModNames.Has(vk), TrigName := TrigMod ? ModNames[vk] : ""
     TrigMask := vk = 0x5B || vk = 0x5C || vk = 0xA4 || vk = 0xA5
     ; Ctrl 같은 키는 원래 기능을 살려 둔 채(~) 누름과 뗌만 지켜본다. 그 밖의 키는 직접 잡아 둔다.
     key := TrigMod ? "~*" TrigName : "*" hot
     TrigKeys := [key, key " up"]
-    Hotkey key, TriggerDown, "On"
-    Hotkey key " up", TriggerUp, "On"
+    TrigTaken := false, TrigAway := true, TrigPassed := 0, TrigAsked := false
+    WatchTrigger("On")
     KeyDropped := false
     if save
         SetConf("Key", Trigger)
     return true
 }
+
+; 고른 키의 누름과 뗌을 지켜보기 시작하거나("On") 그만둔다("Off"). 조건은 켤 때와 끌 때 같은 것을 걸어야 같은 단축키를 가리킨다.
+WatchTrigger(how) {
+    HotIf TrigMod ? SawTrig : TrigTake
+    Hotkey TrigKeys[1], TriggerDown, how
+    HotIf TrigMod ? SawTrigUp : TrigLetUp
+    Hotkey TrigKeys[2], TriggerUp, how
+    HotIf
+}
+
+; Ctrl 같은 고른 키의 누름을 받을 때마다 불린다 (누름 단축키의 조건 자리). 늘 받되, 새로 누른 것이면 그 시각을 적는다.
+; TriggerDown 은 줄을 서서 불리므로 거기서 재면, 내용을 써 넣는 중이거나 이 프로그램이 바쁠 때 시각이 틀린다.
+; 윈도우는 여기를 지난 뒤에 그 키를 누른 것으로 고치므로, 이미 눌린 것으로 되어 있으면 누르고 있어서 오는 반복 신호이다.
+SawTrig(*) {
+    global TrigClock, TrigAway
+    if TrigAway || !(DllCall("GetAsyncKeyState", "Int", TrigVK, "Short") & 0x8000 || TrigCaught())
+        TrigClock := ClockMs(), TrigAway := false
+    return true
+}
+
+; 그 키의 뗌을 받을 때마다 불린다. 받아 둔 뗌은 줄을 서서 처리되므로, 뗐다는 것을 여기서 먼저 적는다.
+SawTrigUp(*) {
+    global TrigAway := true
+    return true
+}
+
+; Caps Lock 같은 고른 키의 누름을 가로챌 때. Tab 을 골랐을 때의 Alt+Tab, F4 를 골랐을 때의 Alt+F4 같은 단축키는 지나가게 둔다.
+; 가로채면 그 키를 뗄 때 다시 보내게 되는데, 단추나 다른 프로그램이 한꺼번에 보낸 단축키라면 그때는 Alt 를 이미 뗀 뒤이다.
+TrigTake(*) {
+    global TrigTaken, TrigAsked
+    if TrigTaken && TrigDown && A_TickCount - TrigSeen < GoneMs
+        return true                    ; 막아 둔 채 누르고 있어서 오는 반복 신호
+    TrigAsked := false
+    ; 지나가게 둔 채 누르고 있어서 오는 반복 신호. 함께 누른 Alt 를 먼저 떼어도 뗄 때까지 그대로 둔다.
+    ; 이 키를 우리 다음에 다른 프로그램이 막으면 윈도우는 눌린 것을 모르므로, 우리가 적어 둔 것(TrigPassed)도 본다
+    if (TrigPassed && A_TickCount - TrigPassed < RepeatMs) || DllCall("GetAsyncKeyState", "Int", TrigVK, "Short") & 0x8000
+        return TrigPass()
+    for vk, name in ModNames
+        ; 잠금 키와 한/영 키는 글을 치며 누르던 Shift 가 덜 떼어진 채 누르기 쉽고 Shift 와 함께 쓰는 단축키도 드물다. Shift 만으로는 놓치지 않는다
+        if ModDown(vk, name) && !((vk = 0xA0 || vk = 0xA1) && LockKey(TrigVK))
+            return TrigPass()
+    return TrigTaken := true
+}
+
+TrigPass() {
+    global TrigPassed, TrigAsked, TrigTaken
+    TrigPassed := A_TickCount, TrigAsked := true
+    return TrigTaken := false
+}
+
+; 그 뗌을 가로챌 때: 누름을 막았을 때만. 누름을 지나가게 뒀으면 뗌도 지나가야 그 키가 눌린 채로 남지 않는다.
+TrigLetUp(*) {
+    global TrigTaken, TrigDown, TrigPassed, TrigAsked
+    if TrigAsked {                     ; 가로채지 않은 누름에서는 AutoHotkey 가 뗌의 조건까지 물어 온다. 뗀 것이 아니다
+        TrigAsked := false
+        return false
+    }
+    TrigPassed := 0
+    taken := TrigTaken, TrigTaken := false
+    if taken && InMenu()
+        TrigDown := false              ; 메뉴가 열려 있는 동안에는 TriggerUp 이 불리지 않는다
+    return taken
+}
+
+; Caps Lock, 한/영, 한자, Num Lock, Scroll Lock
+LockKey(vk) => vk = 0x14 || vk = 0x15 || vk = 0x19 || vk = 0x90 || vk = 0x91
 
 KeyLabel() => KeyName(TrigVK, TrigSC)
 
@@ -677,7 +751,7 @@ TriggerHeld() {
     if A_TickCount - TrigSeen > StaleMs {
         ; 신호가 오래 없었다. Ctrl 같은 키는 다른 키를 눌렀다 떼면 반복 신호가 끊기므로, 실제로 누르고 있는지 본다.
         ; 키보드에서 받은 상태와 윈도우가 아는 상태가 둘 다 '눌림'일 때만 누르는 중으로 본다. 그 밖에는 뗀 신호를 놓친 것으로 본다.
-        if TrigMod && GetKeyState(TrigName, "P") && GetKeyState(TrigName)
+        if TrigMod && GetKeyState(TrigName, "P") && (GetKeyState(TrigName) || TrigCaught())
             TrigSeen := A_TickCount
         else
             TrigDown := false
@@ -687,12 +761,21 @@ TriggerHeld() {
     ; Ctrl 같은 키는 윈도우가 아는 상태도 본다. 관리자 창이나 잠금 화면에서 떼면 뗀 신호가 오지 않는데, 윈도우는 뗀 것으로 안다.
     ; 그때 넣어 둔 키만 눌러도 내용이 써지는 일을 막는다. 방금(GraceMs 안에) 누른 것은 윈도우에 아직 반영되지 않았을 수 있어 그대로 믿고,
     ; 내용을 쓰느라 우리가 잠깐 떼어 둔 동안도 빼고 본다. 다른 프로그램이 잠깐 떼어 둔 것일 수도 있으므로 누름 표시는 지우지 않는다.
-    if TrigMod && !Lifted && A_TickCount - TrigSeen > GraceMs && !GetKeyState(TrigName)
+    ; 길게 누르는지 기다리는 동안 받아 둔(막아 둔) 것이면 윈도우가 아직 모르는 것이 맞다.
+    if TrigMod && !Lifted && A_TickCount - TrigSeen > GraceMs && !GetKeyState(TrigName) && !TrigCaught()
         return false
     ; AltGr 을 누르면 윈도우가 왼쪽 Ctrl 누름을 끼워 넣는다. 그것은 왼쪽 Ctrl 을 누르고 있는 것이 아니다.
     if TrigVK = 0xA2 && GetKeyState("RAlt", "P") && HasAltGr()
         return false
     return true
+}
+
+; Ctrl 같은 고른 키의 누름을 받아 두었는가 (아직 다시 보내지 않았거나, 다시 보낸 뒤 떼지 않았다)
+TrigCaught() {
+    for key in Caught
+        if InStr(key, TrigVK "|") = 1
+            return true
+    return false
 }
 
 ; 지금 앞에 있는 창이 쓰는 자판. 알 수 없으면(콘솔 창 등) 이 프로그램의 자판
@@ -724,15 +807,71 @@ HasAltGr() {
 }
 
 ; 내용을 넣어 둔 키를 가로챌 때: 고른 키를 누르고 있거나, 내용을 쓴 그 키를 아직 떼지 않았을 때
+; 누름이 올 때마다 가장 먼저 불린다. 가로채지 않은 누름에서는 뗌의 조건(SawUp)까지 물어 오므로, 누름이었다는 것을 적어 둔다 (DownSC).
 Ready(name) {
-    sc := SubStr(name, 2)
+    global DownSC
+    sc := SubStr(name, 2), take := WithTrigger(sc)
+    DownSC := take ? "" : sc
+    return take
+}
+
+WithTrigger(sc) {
     if Holding.Has(sc) {
         Holding[sc] := A_TickCount     ; 누르고 있는 동안 오는 반복 신호. 계속 막아 둔다
         return true
     }
-    if InMenu()
+    if InMenu() || !TriggerHeld()
         return false
-    return TriggerHeld() && (sc != Pending || PendUp)  ; 기다리는 키의 반복 신호는 길게 누르기 쪽에 둔다. 뗐다가 다시 누른 것은 새 누름이다
+    if sc = Pending && !PendUp
+        return false                   ; 기다리는 키의 반복 신호는 길게 누르기 쪽에 둔다. 뗐다가 다시 누른 것은 새 누름이다
+    if Repeating(sc)
+        return false                   ; 단축키로 지나가게 둔 키를 계속 누르고 있을 때. 함께 누른 Shift 를 먼저 떼어도 내용을 쓰지 않는다
+    return !OtherShortcut(sc)
+}
+
+; 통과시킨 뒤 아직 떼지 않은 키인가. 그런 키의 신호는 누르고 있어서 오는 반복 신호이다.
+Repeating(sc) => Passing.Has(sc) && A_TickCount - Passing[sc] < GoneMs
+
+; 고른 키와 넣어 둔 키가 함께 눌렸지만, 쓰는 사람이 그 둘만 누른 것이 아니라 다른 단축키인가. 그러면 가로채지 않는다.
+;  - 고른 키 말고 Ctrl, Shift, Alt, Windows 키가 더 눌려 있다. 왼쪽 Windows 키를 골랐을 때의 Windows+Shift+S(화면 캡처) 등.
+;  - 두 키가 손으로 누를 수 없을 만큼 붙어서 왔다 (고른 키의 시각은 SawTrig 가 잰다). 키보드의 캡처, 검색, 바탕 화면 단추나 마우스 단추, 다른 프로그램은
+;    Windows+S 나 Ctrl+C 같은 단축키를 한꺼번에 보낸다. 원격 조작 프로그램이 전해 주는 사람의 누름에는 틈이 있어서 전처럼 써진다.
+; Caps Lock 처럼 원래 누른 채 쓰지 않는 키를 골랐으면 여기서 볼 것이 없다. 그 키가 든 단축키는 TrigTake 가 가려낸다.
+OtherShortcut(sc) {
+    if !TrigMod
+        return false
+    for vk, name in ModNames {
+        if vk = TrigVK || !ModDown(vk, name, sc)
+            continue
+        if vk = 0xA2 && TrigVK = 0xA5 && HasAltGr()
+            continue                   ; AltGr 을 누르면 윈도우가 끼워 넣는 왼쪽 Ctrl. 쓰는 사람이 누른 것이 아니다
+        return true
+    }
+    sent := !GetKeyState(TrigName, "P") && PhysName(sc) = ""     ; 두 키 모두 키보드가 아니라 다른 프로그램이 보냈다
+    return ClockMs() - TrigClock < (sent ? BurstMs : BurstKeyMs)
+}
+
+; 윈도우가 이 키를 눌린 것으로 아는가. 잇달아 온 신호에서는 GetKeyState 가 아직 옛 상태일 수 있어, 윈도우가 신호마다 바로 고치는 상태도 함께 본다.
+KeyDown(vk, name) => GetKeyState(name) || DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000
+
+; Ctrl, Shift, Alt, Windows 키 하나(vk, name)가 지금 눌려 있는가. sc 는 지금 누른 넣어 둔 키 (없으면 "").
+ModDown(vk, name, sc := "") {
+    if KeyDown(vk, name)
+        return true
+    for key in Caught                  ; 길게 누르는지 기다리는 동안 받아 둔(막아 둔) 누름은 윈도우가 모른다
+        if InStr(key, vk "|") = 1
+            return true
+    ; NumLock 이 켜져 있을 때 Shift 를 누른 채 숫자판을 누르면, 윈도우가 그동안 Shift 를 뗀 것으로 해 둔다. 그때는 키보드에서 받은 상태를 본다
+    return (vk = 0xA0 || vk = 0xA1) && sc ~= "i)^SC0(4[7-9BCDF]|5[0-3])$" && GetKeyState(name, "P")
+}
+
+; 잘게 잰 지금 시각 (밀리초). A_TickCount 는 15밀리초쯤씩 건너뛴다.
+ClockMs() {
+    static freq := 0
+    if !freq
+        DllCall("QueryPerformanceFrequency", "Int64*", &freq)
+    DllCall("QueryPerformanceCounter", "Int64*", &count := 0)
+    return count * 1000 / freq
 }
 
 ; 이 프로그램의 메뉴가 열린다. 메뉴가 열려 있는 동안에는 AutoHotkey 가 키 알림과 타이머를 처리하지 않는다.
@@ -776,7 +915,7 @@ OnCombo(sc, *) {
     TrigUsed := true, TrigSeen := A_TickCount
     SetTimer Sweep, 300
     Mask()
-    lift := TrigMod && GetKeyState(TrigName)
+    lift := TrigMod && KeyDown(TrigVK, TrigName)
     real := lift && GetKeyState(TrigName, "P")     ; 키보드로 직접 누르고 있는가. 다른 프로그램이 대신 눌러 준 키는 그렇게 보이지 않는다
     was := Lifted                      ; 써 넣는 중에 줄에 서 있던 다른 누름이 그 안에서 불릴 수 있다 (Restore). 바깥에서 떼어 둔 표시를 지우지 않게 적어 둔다
     if lift {                          ; Ctrl 을 누른 채 치던 한글을 확정하면 그 글자를 버리는 프로그램이 있어, 먼저 뗀 상태로 만든다
@@ -842,6 +981,8 @@ Unstick() {
     else if Marked
         Send "{Blind}"                 ; 보내는 키는 없다. AutoHotkey 가 보낼 때마다 그 기억을 지금 눌린 키에 맞춰 지운다
     Marked := false
+    if Held.Has(mod := Format("vk{:02X}", TrigVK))
+        Held.Delete(mod)
 }
 
 ; 내용을 넣어 둔 키를 뗌
@@ -886,8 +1027,15 @@ NoteUp(hook, vk, sc) {
 
 ; 길게 누르기를 받을 때: 켜 두었고, 타자 중이 아니고, Ctrl 같은 키를 누르지 않았고, 빼 둔 프로그램이 아닐 때
 CanHold(name) {
+    global DownSC
+    take := Alone(sc := SubStr(name, 2))
+    if take
+        DownSC := ""
+    return take
+}
+
+Alone(sc) {
     global PendSeen
-    sc := SubStr(name, 2)
     if Pending != "" {
         ; 다른 키는 여기서 막지 않는다 (받아 두는 쪽으로 간다). 같은 키라도 뗐다가 다시 누른 것이면 새로 누른 키이다.
         ; 틈 없이 잇달아 오는 신호에서는 뗀 것을 KeyUp 이 처리하기 전에 다음 누름이 올 수 있어, 뗀 신호가 왔는지(PendUp)로 가린다.
@@ -903,10 +1051,10 @@ CanHold(name) {
     }
     if !LongPress || InMenu()
         return false
-    if Passing.Has(sc) && A_TickCount - Passing[sc] < GoneMs
+    if Repeating(sc)
         return false                   ; 타자 중이라 통과시킨 키를 계속 누르고 있을 때 오는 반복 신호
-    for key in ["Shift", "Ctrl", "Alt", "LWin", "RWin"]
-        if GetKeyState(key)
+    for vk, key in ModNames
+        if ModDown(vk, key)
             return false
     if A_TickCount - LastChar < IdleMs || Excluded()
         return false
@@ -919,6 +1067,7 @@ CanHold(name) {
 ;  - 그 전에 떼거나 다른 키를 누르면 짧게 친 것이다. 막아 둔 키를 보내고, 그 사이에 받아 둔 키를 온 순서대로 다시 보낸다.
 ;  - 끝까지 누르고 있으면 내용을 쓰고, 뗄 때까지 그 키의 반복 신호를 막는다.
 ; 기다리는 동안의 다른 키는 Ctrl, Shift 같은 키까지 모두 받아 두었다가(막았다가) 누름과 뗌을 그대로 다시 보낸다.
+; Ctrl 같은 고른 키도 받아 둔다. 그것만 먼저 지나가면, 그 사이에 단추가 한꺼번에 보낸 단축키의 순서가 깨진다.
 ; 다시 보내기를 마친 뒤에도 키 신호가 잠깐(QuietMs) 끊길 때까지는 계속 받아서 보낸다. 다른 프로그램이나 바코드 스캐너가
 ; 틈 없이 보내는 글자들이 받아 둔 글자를 앞질러 순서가 바뀌는 일을 막으려는 것이다.
 
@@ -930,8 +1079,6 @@ BeginHold(sc) {
     Caught.Clear()
     Grab := InputHook("L0 I1")         ; 번마다 새로 만든다. 다시 쓰면 지난번에 막아 둔 키의 표시가 남아 있다
     Grab.KeyOpt("{All}", "NS")
-    if TrigMod                         ; 누르고 있을 키가 Ctrl 같은 키이면 그 키는 막지 않는다 (함께 누르기가 그 키의 실제 상태를 본다)
-        Grab.KeyOpt(Format("{{}vk{:02X}{}}{{}sc{:03X}{}}", TrigVK, TrigSC), "-S")
     Grab.OnKeyDown := GrabDown
     Grab.OnKeyUp := GrabUp
     Grab.OnChar := GrabChar
@@ -946,10 +1093,17 @@ OnLetter(sc, *) {
 
 ; 넣어 둔 키의 뗌을 받을 때마다 불린다 (뗌 단축키의 조건 자리). 키 신호가 온 바로 그 순간에 불리므로,
 ; 기다리는 키를 뗐다는 것을 여기서 먼저 적어 둔다. 뗌을 실제로 처리하는 KeyUp 은 그 뒤에 차례가 온다.
+; 가로채지 않은 누름에서도 불린다 (AutoHotkey 가 뗌 단축키도 물어본다). 그때는 뗀 것이 아니다 (DownSC).
 SawUp(name) {
-    global PendUp
+    global PendUp, DownSC
+    key := SubStr(LTrim(name, "~*"), 1, 5), down := DownSC = key, DownSC := ""
+    if down
+        return true
     if Pending != "" && InStr(name, Pending)
         PendUp := true
+    ; 통과시킨 키를 뗐다는 것도 바로 적는다. NoteUp 은 줄을 서서 오므로, 곧바로 다시 누른 것이 반복 신호로 읽힐 수 있다.
+    if Passing.Has(key)
+        Passing.Delete(key)
     ; 메뉴가 열려 있는 동안에는 KeyUp 이 불리지 않는다. 내용을 쓴 키를 그때 뗐으면 여기서 바로 푼다.
     if Holding.Count && InMenu()
         for sc in Holding.Clone()
@@ -1026,6 +1180,8 @@ Decide(long) {
     held := Buf, Buf := []
     for ev in held                      ; 그 사이 받아 둔 키를 순서대로 잇는다
         Replay(ev)
+    if Marked                           ; 받아 두었던 고른 키를 이제 누른 것으로 보냈다. 이대로 떼면 그 키만 눌렀다 뗀 것이 되어 시작 메뉴가 열린다
+        Mask()
     SetTimer GrabQuiet, -QuietMs
 }
 
@@ -1053,8 +1209,6 @@ GrabDown(hook, vk, sc) {
         return
     }
     PacketNext := false
-    if TrigMod && vk = TrigVK && sc = TrigSC
-        return                          ; 막지 않고 지나가게 둔 키 (누르고 있을 키)
     Caught[vk "|" sc] := true
     Feed({vk: vk, sc: sc, down: true})
 }
@@ -1090,7 +1244,7 @@ Feed(ev) {
 
 ; 받아 둔 키 신호를 그대로 다시 보낸다. Ctrl 같은 키의 누름은 '쓰는 사람이 누르고 있는 것'으로 보낸다 (DownR).
 Replay(ev) {
-    global LastChar
+    global LastChar, Marked
     if ev.HasProp("text") {
         SendText ev.text
         LastChar := A_TickCount
@@ -1098,7 +1252,9 @@ Replay(ev) {
     }
     key := Format("vk{:02X}sc{:03X}", ev.vk, ev.sc)
     Send "{Blind}{" key (!ev.down ? " up" : IsModifier(ev.vk) ? " DownR" : " down") "}"
-    if IsModifier(ev.vk) {             ; 키보드로 직접 누르고 있던 것은 적어 둔다 (Settle 이 본다)
+    if TrigMod && ev.vk = TrigVK
+        Marked := ev.down              ; 고른 키: AutoHotkey 가 눌러 둔 키로 기억한 것은 뗀 뒤 Unstick 이 지운다. 뗌을 보내면 함께 지워진다
+    if IsModifier(ev.vk) {        ; 키보드로 직접 누르고 있던 것은 적어 둔다 (Settle 이 본다)
         mod := Format("vk{:02X}", ev.vk)
         if !ev.down
             Held.Has(mod) ? Held.Delete(mod) : 0

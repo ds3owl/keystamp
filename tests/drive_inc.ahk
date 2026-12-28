@@ -10,7 +10,7 @@ Send(keys) {
         return T_Log("Send|" keys)
     ; 시험이 누르고 있을 키로 쓰는 오른쪽 Ctrl 을 떼거나 다시 누르는 것은 적고, 실제로도 보낸다 (그래야 윈도우가 아는 키 상태가 따라온다)
     ; "{Blind}" 만 보내는 것은 키를 보내지 않는다 (AutoHotkey 가 눌러 둔 키로 기억한 것을 지우게 하는 것). 그것도 적는다
-    T_Log(keys ~= "i)^\{Blind\}(\{RControl (up|DownR)\})?$" ? "Mod|" keys : "User")
+    T_Log(keys ~= "i)^\{Blind\}(\{(RControl|vkA3sc11D|vkA1sc136) (up|DownR)\})?$" ? "Mod|" keys : "User")
     SendEvent(keys)
 }
 ; 긴 글을 써 넣는 데 걸리는 시간을 흉내 낼 때는 그만큼 기다린다 (그동안 누른 키는 줄을 선다)
@@ -45,8 +45,8 @@ T_Hook := InputHook("V L0 I1")
 T_Hook.KeyOpt("{All}", "N")
 ; 시험 키가 통과했으면 그 자리를 적는다. 쓰는 사람이 누른 다른 키는 무슨 키인지 적지 않고, 눌렀다는 것만 적는다
 ; (그 순간의 시험은 타자와 겹쳐 판정할 수 없으므로 다시 한다).
-; 오른쪽 Ctrl(키 번호 A3)은 시험이 누르고 있을 키로 쓰므로 적지 않는다.
-T_Hook.OnKeyDown := (hook, vk, sc) => (vk >= 0x97 && vk <= 0x99) ? T_Log("Pass|" Format("SC{:03X}", sc)) : vk != 0xD8 && vk != 0xA3 && T_Log("User")
+; 오른쪽 Ctrl(키 번호 A3)은 시험이 누르고 있을 키로, 오른쪽 Shift(A1)는 함께 누르는 키로 쓰므로 적지 않는다.
+T_Hook.OnKeyDown := (hook, vk, sc) => (vk >= 0x97 && vk <= 0x99) ? T_Log("Pass|" Format("SC{:03X}", sc)) : vk != 0xD8 && vk != 0xA3 && vk != 0xA1 && T_Log("User")
 ; 메뉴 키 자리는 뗀 신호가 통과했는지도 적는다 (윈도우는 메뉴 키를 뗀 신호만 받아도 바로 가기 메뉴를 연다)
 T_Hook.OnKeyUp := (hook, vk, sc) => vk = 0x97 && (sc = 0x15D || sc = 0x06B) && T_Log("PassUp|" Format("SC{:03X}", sc))
 T_Hook.Start()

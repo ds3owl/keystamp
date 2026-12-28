@@ -1,6 +1,7 @@
 ; 시험용. /include 로 본 스크립트 앞에 끼운다.
 ; 키를 실제로 보내지 않고 보낼 것을 파일에 적은 뒤, 키를 눌렀을 때 불리는 함수들을 직접 불러 본다.
 T_Out := EnvGet("QI_TEST_OUT")
+T_Reg := "HKCU\Software\KeystampTest" DllCall("GetCurrentProcessId", "UInt")    ; 여럿을 함께 돌려도 겹치지 않는 시험용 레지스트리 자리
 Send(keys) => T_Log("Send|" keys)
 SendText(text) => T_Log("SendText|" text)
 ; 키가 눌려 있는지는 시험이 정해 둔 값으로 답한다. "LWin" = 윈도우가 아는 상태, "LWin|P" = 키보드에서 받은 상태. 정해 두지 않은 키는 뗀 것.
@@ -52,6 +53,13 @@ T_Hold(on) {
     if TrigMod
         T_Keys[TrigName] := on, T_Keys[TrigName "|P"] := on
     on ? T_Do(TriggerDown) : T_Release()
+    if on
+        T_Ago(1000)                         ; 고른 키를 누른 지 1초 지난 것으로 (시험은 틈 없이 부르므로, 안 그러면 한꺼번에 보낸 단축키로 본다)
+}
+
+; 고른 키를 누른 지 ms 밀리초 지난 것으로 해 둔다
+T_Ago(ms) {
+    global TrigClock := ClockMs() - ms
 }
 
 ; 고른 키를 뗀 것으로 처리한다. 뗀 조금 뒤에 도는 뒷정리(Unstick)는 기다리지 않고 바로 돌린다 (적히는 순서가 늘 같게)
@@ -88,6 +96,10 @@ T_InMenu(hwnd, msg, id, time) {
         T_HeldOnly(true)
         T_Val("ready-in-menu", Ready("*SC019"))
         T_HeldOnly(false)
+        if !TrigMod {
+            T_HeldOnly(true), TrigTake()
+            T_Val("trigger-in-menu", TrigLetUp() "|" TrigDown)  ; 메뉴가 열려 있는 동안 고른 키를 뗌. 누른 표시가 남지 않는다
+        }
     }
     DllCall("EndMenu")
 }
@@ -159,9 +171,9 @@ T_Run() {
     LongPress := false                      ; 길게 누르기를 꺼 둠
     T_Val("canhold-off", CanHold("*SC002"))
     LongPress := true
-    T_Keys["Shift"] := 1                    ; Shift 를 누른 채
+    T_Keys["LShift"] := 1                   ; Shift 를 누른 채
     T_Val("canhold-shift", CanHold("*SC002"))
-    T_Keys["Shift"] := 0
+    T_Keys["LShift"] := 0
     T_Val("idle", Pending "|" IsObject(Grab))
     T_Mark("long")                          ; 넣어 둔 키(1)만 길게 누르고 0.6초 뒤에 뗌
     T_Val("canhold", CanHold("*SC002"))     ; 받는다. 그 자리에서 기다리기 시작한다
@@ -294,7 +306,7 @@ T_Run() {
     T_Mark("ready-after-up")                ; 넣어 둔 키를 뗐다가 곧바로 고른 키와 함께 다시 누름. 함께 누르기로 받는다
     LastChar := 0, CanHold("*SC002")
     T_HeldOnly(true)
-    T_Val("ready-same-key", Ready("*SC002"))    ; 기다리는 키의 반복 신호는 함께 누르기가 아니다
+    T_Val("ready-same-key", Ready("*SC002") "|" CanHold("*SC002"))    ; 기다리는 키의 반복 신호는 함께 누르기가 아니다 (길게 누르기 쪽이 계속 막는다)
     SawUp("~*SC002 up")
     T_Val("ready-after-up", Ready("*SC002"))
     T_HeldOnly(false)
@@ -410,6 +422,7 @@ T_Run() {
     TapKey("SC04F", true)
     Items.Delete("SC04F")
     T_Twins()
+    T_Shortcuts()
     T_Mark("pause")                         ; 잠시 끄기와 다시 켜기
     T_Do(TogglePause)
     T_Val("paused", Paused "|" A_IsSuspended "|" A_IconTip "|" Hint() "|" Conf("Paused"))
@@ -421,13 +434,13 @@ T_Run() {
     ; 둘이 거의 동시에 켜졌을 때 먼저 켜진 쪽 가리기: 켜진 때를 모르면 먼저 켜진 것으로, 같으면 번호가 작은 쪽이 먼저
     T_Val("older", IsOlder(0, 9, 5, 2) IsOlder(5, 9, 0, 2) IsOlder(10, 9, 5, 2) IsOlder(5, 9, 10, 2) IsOlder(5, 9, 5, 2) IsOlder(5, 2, 5, 9))
     ; 윈도우의 '시작 앱'에서 꺼 둔 표시 읽기. 시험용으로 만든 레지스트리 자리에 값을 적어 보고 지운다
-    keep := StartApproved, StartApproved := "HKCU\Software\KeystampTest\StartupFolder", Custom := false
+    keep := StartApproved, StartApproved := T_Reg "\StartupFolder", Custom := false
     off := StartDisabled()                                  ; 값이 없음 → 켜 둔 것
     RegWrite "030000000000000000000000", "REG_BINARY", StartApproved, AppId ".lnk"
     off .= StartDisabled()                                 ; 첫 바이트 03 → 꺼 둔 것
     RegWrite "020000000000000000000000", "REG_BINARY", StartApproved, AppId ".lnk"
     off .= StartDisabled()                                 ; 첫 바이트 02 → 켜 둔 것
-    RegDeleteKey "HKCU\Software\KeystampTest"
+    RegDeleteKey T_Reg
     StartApproved := keep, Custom := true
     T_Val("startup-off", off)
     T_Mark("end")
@@ -451,4 +464,138 @@ T_Twins() {
     T_Val("twin-drop", DropFiles(0x43) "|" (!!FileExist(a)) "|" (!!FileExist(b)))
     Items.Delete("SC043")
     Watch("SC043", false)
+}
+
+; 고른 키와 넣어 둔 키(P)가 함께 눌렸지만 다른 단축키인 경우. 가로채지 않는다 (고른 키가 Caps Lock 같은 키이면 겹칠 단축키가 없어 전처럼 받는다)
+T_Shortcuts() {
+    T_Mark("shortcut")
+    T_Hold(true)
+    got := ""
+    for vk, name in ModNames {              ; 고른 키 말고 Ctrl, Shift, Alt, Windows 키를 하나씩 더 누름. 고른 키 자신은 세지 않는다
+        if vk = TrigVK
+            continue
+        T_Keys[name] := 1
+        got .= Ready("*SC019")
+        T_Keys[name] := 0
+    }
+    T_Val("extra-mod", got "|" Ready("*SC019"))
+    Caught["160|42"] := true                ; 길게 누르는지 기다리는 동안 받아 둔 왼쪽 Shift 도 누른 것으로 본다
+    T_Val("extra-caught", Ready("*SC019"))
+    Caught.Clear()
+    T_Keys["LShift|P"] := 1                 ; Shift 를 누른 채 숫자판을 누르면 윈도우는 Shift 를 뗀 것으로 안다. 숫자판일 때만 키보드에서 받은 상태를 본다
+    T_Val("extra-numpad", OtherShortcut("SC04F") OtherShortcut("SC052") OtherShortcut("SC053") OtherShortcut("SC04A") OtherShortcut("SC14F") OtherShortcut("SC019"))
+    T_Keys["LShift|P"] := 0
+    ; 두 누름 사이의 틈: 키보드로 누른 고른 키, 다른 프로그램이 보낸 고른 키와 키보드로 누른 P, 둘 다 다른 프로그램이 보낸 것
+    phys := [1, 0, 0], item := [0, 1, 0], got := ""
+    loop 3 {
+        T_Keys[TrigName "|P"] := phys[A_Index], T_Keys["SC019|P"] := item[A_Index]
+        got .= "|"
+        for ms in [0, 6, 14, 25] {
+            T_Ago(ms)
+            got .= Ready("*SC019")
+        }
+    }
+    T_Val("burst", got)
+    T_Keys[TrigName "|P"] := 0, T_Keys["SC019|P"] := 0
+    T_Ago(1000)
+    Passing["SC019"] := A_TickCount         ; 단축키로 지나가게 둔 키를 계속 누르고 있다. Shift 를 먼저 떼어도 반복 신호로 내용이 써지지 않는다
+    T_Val("repeat-after-pass", Ready("*SC019"))
+    CanHold("*SC019"), SawUp("~*SC019 up")  ; 가로채지 않은 누름에서는 AutoHotkey 가 뗌의 조건까지 물어 온다. 뗀 것으로 읽지 않는다
+    T_Val("still-passing", Passing.Has("SC019") "|" Ready("*SC019"))
+    CanHold("*SC019"), SawUp("~*SC019 up")
+    SawUp("~*SC019 up")                     ; 뗀 것은 그 자리에서 적는다. 곧바로 다시 누르면 새 누름이다
+    T_Val("again-after-pass", Passing.Has("SC019") "|" Ready("*SC019"))
+    T_Hold(false)
+    T_Keys["LControl"] := 1                 ; 길게 누르기는 고른 키와 상관없이 Ctrl 같은 키를 누르고 있으면 받지 않는다
+    LastChar := 0
+    T_Val("hold-with-ctrl", CanHold("*SC002"))
+    T_Keys["LControl"] := 0
+    T_Trigger()
+    if TrigVK = 0xA5 {                      ; 오른쪽 Alt: AltGr 이 있는 자판이면 끼어드는 왼쪽 Ctrl 은 세지 않는다. AltGr 이 없는 자판이면 센다
+        T_Hold(true)
+        T_Keys["LControl"] := 1
+        AltGrSeen[ActiveLayout()] := true
+        got := Ready("*SC019")
+        AltGrSeen[ActiveLayout()] := false
+        T_Val("altgr-ctrl", got "|" Ready("*SC019"))
+        AltGrSeen.Clear()
+        T_Keys["LControl"] := 0
+        T_Hold(false)
+    }
+}
+
+; 고른 키의 누름을 받는 조건들 (SawTrig, TrigTake, TrigLetUp)과, 길게 누르는지 기다리는 동안 온 단축키
+T_Trigger() {
+    global TrigClock, TrigVK, LastChar
+    if !TrigMod {
+        got := ""
+        for name in ["", "LAlt", "RControl", "LWin", "RShift"] {    ; 고른 키를 누를 때 함께 눌려 있던 키. Caps Lock 은 Shift 만으로는 놓치지 않는다
+            if name != ""
+                T_Keys[name] := 1
+            got .= TrigTake() TrigLetUp() TrigLetUp() " "
+            if name != ""
+                T_Keys[name] := 0
+        }
+        keep := TrigVK, TrigVK := 0x09, T_Keys["RShift"] := 1       ; Tab 이면 Shift+Tab 도 지나가게 둔다
+        got .= TrigTake() TrigLetUp()
+        TrigVK := keep, T_Keys["RShift"] := 0
+        T_Val("trigger-take", got)
+        got := TrigTake() TrigLetUp() TrigTake() TrigLetUp()        ; 떼지 않은 채 Shift 를 먼저 뗌: 반복 신호도 뗄 때까지 지나간다
+        TrigLetUp()                                                 ; 뗌
+        T_Val("trigger-still-passing", got "|" TrigTake() TrigLetUp())
+        TrigTake(), T_Do(TriggerDown), T_Keys["LAlt"] := 1          ; 막아 둔 채 누르고 있는 동안 Alt 를 더 눌러도 반복 신호를 놓치지 않는다
+        T_Val("trigger-repeat", TrigTake() "|" TrigLetUp())
+        T_Keys["LAlt"] := 0
+        T_Release()
+        return
+    }
+    TrigClock := 0
+    T_Do(TriggerDown)                       ; 줄을 서서 불리는 쪽은 시각을 건드리지 않는다
+    got := TrigClock "|" SawTrig()
+    T_Val("trigger-clock", got "|" (ClockMs() - TrigClock < 500))
+    T_Release()
+    T_Mark("burst-while-waiting")           ; 기다리는 동안 단축키(고른 키+Shift+P)가 한꺼번에 옴. 기다리던 키를 먼저 보내고 온 순서 그대로 다시 보낸다
+    LastChar := 0, CanHold("*SC002")
+    T_Together(true)
+    SawTrig(), T_Do(TriggerDown), T_Do(GrabDown, Grab, TrigVK, TrigSC)
+    TrigClock := 0
+    T_Val("caught", TrigCaught() "|" SawTrig() "|" TrigClock)       ; 받아 둔 채 누르고 있어서 오는 반복 신호로는 시각을 고치지 않는다
+    SawTrigUp(), SawTrig()                  ; 뗀 것이 아직 처리되지 않았어도 다시 누른 것이면 시각을 새로 적는다
+    T_Val("again", ClockMs() - TrigClock < 500)
+    T_Do(GrabDown, Grab, 0xA0 + (TrigVK = 0xA0), 0x2A)
+    T_Val("ready", Ready("*SC019") "|" CanHold("*SC019"))
+    T_Do(GrabDown, Grab, 0x50, 0x19), T_Do(GrabUp, Grab, 0x50, 0x19)
+    T_Do(GrabUp, Grab, 0xA0 + (TrigVK = 0xA0), 0x2A), T_Do(GrabUp, Grab, TrigVK, TrigSC)
+    T_Val("marked", Marked "|" TrigCaught() "|" Held.Count)
+    T_Release()
+    T_Up("SC002")
+    T_Together(false)
+    Sleep 200
+    T_Mark("person-while-waiting")          ; 기다리는 동안 손으로 고른 키를 누르고 조금 뒤 P 를 누름. 윈도우는 고른 키가 눌린 것을 아직 모르지만 내용을 쓴다
+    LastChar := 0, CanHold("*SC002")
+    T_Together(true)
+    SawTrig(), T_Do(TriggerDown), T_Do(GrabDown, Grab, TrigVK, TrigSC)
+    T_Ago(300)
+    global TrigSeen := A_TickCount - GraceMs - 50
+    T_Val("ready", Ready("*SC019"))
+    phys := Format("vk{:02X}|P", TrigVK), T_Keys[phys] := 1
+    T_Keys[TrigName] := 1, T_Keys[TrigName "|P"] := 1               ; 다시 보낸 뒤에는 윈도우도 안다
+    T_Do(OnCombo, "SC019", "*SC019")
+    T_Val("held", Held.Count)               ; 우리가 눌러 둔 키로 적어 둔다 (뗌을 놓쳐도 Settle 이 뗀다)
+    T_Keys[TrigName] := 0, T_Keys[TrigName "|P"] := 0, T_Keys[phys] := 0
+    T_Do(GrabUp, Grab, TrigVK, TrigSC)
+    T_Release()
+    T_Up("SC019"), T_Up("SC002")
+    T_Together(false)
+    Sleep 200
+    T_Val("clean", Marked "|" Held.Count "|" IsObject(Grab) "|" Pending)
+    T_Mark("item-first")                    ; 넣어 둔 키를 먼저, 고른 키를 나중에 눌러 길게 누르기가 됨. 고른 키를 떼어도 시작 메뉴가 열리지 않게 가린다
+    LastChar := 0, CanHold("*SC002")
+    T_Do(TriggerDown), T_Do(GrabDown, Grab, TrigVK, TrigSC)
+    Sleep 600
+    T_Val("typed", Pending "|" PendLong "|" Marked)
+    T_Release()
+    T_Up("SC002")
+    T_Val("clean", Marked "|" Held.Count)
+    T_Mark("shortcut-end")
 }

@@ -15,6 +15,10 @@ Both ways work at the same time. You can turn long press off, and you can change
 
 The key you hold keeps its own job. Tap it alone and it does what it always did: Caps Lock still turns Caps Lock on. It acts when you release the key, and only if you release it within half a second. Ctrl, Shift, Alt and Windows keys work as usual while you hold them, with one exception: if you hold Ctrl and press a key that has text, the text is typed and that shortcut is not sent.
 
+Other shortcuts that use the same keys still work. With the left Windows key as the key to hold and text on S, Windows + S types the text and Windows + Shift + S still opens Windows screen capture. Shortcut buttons on a keyboard or mouse, such as a screen capture, search or copy button, still do their own job too: they send the whole shortcut at once, and Keystamp lets it through. A macro that waits between its keys looks the same as your fingers, so it types the text.
+
+If the key to hold is not one of those keys, shortcuts that contain it work as well. With Tab as the key to hold, Alt + Tab still switches windows. With a lock key such as Caps Lock, Shift alone does not count, so you can still type the text just after a capital letter.
+
 ## Install
 
 1. Download `Keystamp-Setup-x.y.z.exe` from the [Releases](../../releases/latest) page and run it.
@@ -101,7 +105,7 @@ python tests\setup_test.py
 - `gui_test`, `logic_test`, `pick_test` and `single_test` run on a hidden desktop and use window messages only. They do not read or send keys, so you can run them while you work.
 - `store_test` checks the Microsoft Store package. It needs Developer Mode in Windows. It registers a test package, checks that start at sign-in works through the package, and removes the test package. It does not read or send keys.
 - `setup_test` checks the installer. It builds an installer under a test name, installs it into a test folder, installs it again over a running copy, and uninstalls it. In place of the Keystamp script it installs a stub that does not read keys. It does not touch a Keystamp that you use.
-- `drive_test` and `capture_test` send real key events that keyboards do not send (`drive_test` also sends right Ctrl), and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
+- `drive_test` and `capture_test` send real key events that keyboards do not send (`drive_test` also sends right Ctrl and right Shift), and a helper script stops those events before they reach other programs. During these two tests, the keys you type still reach your programs.
 
 ## License
 

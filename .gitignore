@@ -2,7 +2,7 @@ vendor/
 dist/
 tests/td_*/
 tests/*_log.txt
-tests/desk_out.txt
+tests/desk_out*.txt
 tests/capture_seen.txt*
 __pycache__/
 /*.html

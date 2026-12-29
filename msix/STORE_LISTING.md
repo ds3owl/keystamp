@@ -66,7 +66,7 @@ Your text stays on your PC, one file for each key, encrypted with Windows DPAPI 
 
 Keystamp is a convenience tool, not a password manager: anyone who can use your unlocked Windows session can make it type your saved text.
 
-Good to know: the Fn key cannot be used, because Fn is handled inside the keyboard and Windows never sees it. Keystamp cannot type into programs that run as administrator. The text for a key is one line.
+Good to know: the Fn key cannot be used, because Fn is handled inside the keyboard and Windows never sees it. Keystamp cannot type into programs that run as administrator. Windows + L and, if the Game Bar is installed, Windows + G keep their own jobs, so use long press for text on L or G. The text for a key is one line.
 
 Free and open source (MIT). English and Korean.
 
@@ -83,7 +83,6 @@ Free and open source (MIT). English and Korean.
 
 **Search terms** (max 7): text expander · snippets · hotkey · long press · type text with one key · text replacement · email address shortcut
 
-**What's new** (0.1.4):
-Fixes only.
-• Shortcuts that share keys with your text now go through. For example, with the left Windows key as the key to hold and text on S, Windows + Shift + S opens Windows screen capture again and no text is typed.
-• Buttons on a keyboard or mouse that send a shortcut at once, such as screen capture, search or copy, no longer type your text.
+**What's new** (0.1.5):
+• A warning when your text replaces a common shortcut. For example, with the left Windows key as the key to hold, choosing S tells you that the text replaces Search. You see it before you save.
+• Windows + L (lock) and, if the Game Bar is installed, Windows + G cannot be replaced. Keystamp now says so when you choose L or G. Long-press the key to type its text.

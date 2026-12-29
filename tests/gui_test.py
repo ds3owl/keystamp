@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, 'td_gui'); LINK = os.path.join(D, 'Keystamp.lnk'); INI = os.path.join(D, 'settings.ini')
 FN = 'Fn 키는 고를 수 없습니다. Fn은 키보드 안에서만 처리되어 윈도우에 신호가 오지 않습니다.'
 NONE = '아직 고르지 않음'
+STAYS = '왼쪽 Windows 키 + %s의 원래 기능(%s)은 바꾸지 못합니다. %s에 넣은 내용은 길게 눌러서 써 주세요.'
 LONG = '넣어 둔 키만 길게 눌러서 쓰기'
 DROPPED = '전에 고른 키는 이제 누르고 있을 키로 쓸 수 없어 풀었습니다. 다시 골라 주세요.'
 ADMIN = '관리자 권한으로 켠 프로그램 안에서는 써지지 않습니다. 윈도우가 막기 때문입니다.'
@@ -117,6 +118,7 @@ class Win:
         s.pickh, s.picki = (picks + [0, 0])[:2]
     key = property(lambda s: wtext(s.st[1])); note = property(lambda s: wtext(s.st[2])); hint = property(lambda s: wtext(s.st[4]))
     cur = property(lambda s: wtext(s.st[6])); status = property(lambda s: wtext(s.st[-1]))
+    warn = property(lambda s: bool(u.IsWindowVisible(W.HWND(s.st[-2]))))     # 상태 줄 앞의 주의 그림
     name = property(lambda s: wtext(s.ed[0])); text = property(lambda s: wtext(s.ed[1]))
     count = property(lambda s: u.SendMessageW(W.HWND(s.lv[0]), 0x1004, 0, None))
     auto = property(lambda s: u.SendMessageW(W.HWND(s.bt['윈도우를 켤 때 자동으로 켜기']), 0xF0, 0, None))
@@ -417,9 +419,26 @@ try:
     for i in range(n):
         g.row(i); rows[g.cur] = i
     g.row(rows['L']); settext(g.ed[0], '엘2'); g.click('저장')
-    ck('Windows 키를 골랐을 때 L 에 저장하면 화면 잠금 안내', g.status == 'L에 저장했습니다. Windows 키 + L은 윈도우가 화면 잠금에 쓰므로, L은 길게 누르기로만 써집니다.', g.status)
+    ck('Windows 키를 골랐을 때 L 에 저장하면 바꾸지 못한다는 안내와 주의 그림', g.status == 'L에 저장했습니다. ' + STAYS % ('L', '화면 잠금', 'L') and g.warn, (g.status, g.warn))
     g.row(rows['A']); settext(g.ed[0], '에이'); g.click('저장')
-    ck('다른 키에는 그 안내가 없음', g.status == 'A에 저장했습니다.', g.status)
+    ck('다른 키에는 그 안내가 없고 주의 그림도 사라짐', g.status == 'A에 저장했습니다.' and not g.warn, (g.status, g.warn))
+    g.row(rows['L']); ck('목록에서 L 을 고르면 바꾸지 못한다는 안내', g.status == STAYS % ('L', '화면 잠금', 'L') and g.warn, (g.status, g.warn))
+    g.row(rows['A']); ck('목록에서 A 를 고르면 빠른 설정 대신 써진다는 안내', g.status in ['왼쪽 Windows 키 + A의 원래 기능(%s) 대신 내용이 써집니다.' % x for x in ('빠른 설정', '알림 센터')] and g.warn, (g.status, g.warn))
+    # 설정 탭에서 길게 누르기를 끄고 켤 때: L 은 길게 눌러야만 쓸 수 있으므로 어떻게 되는지 함께 알린다
+    g.row(rows['L']); g.tab(1); g.click(LONG)
+    ck('L 을 골라 둔 채 길게 누르기를 끄면 L 의 안내도 바뀜', g.status == '길게 누르기를 껐습니다. 왼쪽 Windows 키 + L의 원래 기능(화면 잠금)은 바꾸지 못합니다. 다른 키를 고르거나 길게 누르기를 켜 주세요.' and g.warn, (g.status, g.warn))
+    g.click(LONG); g.tab(0)
+    ck('다시 켜면 길게 누르라는 안내로 돌아옴', g.status == '길게 누르기를 켰습니다. ' + STAYS % ('L', '화면 잠금', 'L') and g.warn, (g.status, g.warn))
+    g.row(rows['A']); g.click(LONG)
+    ck('겹치는 다른 키를 골라 두었을 때도 안내가 남음', g.status.startswith('길게 누르기를 껐습니다. 왼쪽 Windows 키 + A의 원래 기능(') and g.warn, (g.status, g.warn))
+    g.click(LONG); settext(g.ed[0], '에이'); g.click('저장'); g.tab(1); g.click(LONG)
+    ck('고른 키가 없어도 넣어 둔 L 이 어떻게 되는지 알림', g.cur == '아직 고르지 않음' and g.status == '길게 누르기를 껐습니다. L의 원래 기능은 바꾸지 못합니다.' and g.warn, (g.cur, g.status, g.warn))
+    g.click(LONG); g.tab(0)
+    ck('길게 누르기를 켜면 주의 그림이 사라짐', g.status == '길게 누르기를 켰습니다.' and not g.warn, (g.status, g.warn))
+    stop(); setini('vk5Bsc15B', LongPress='0'); start(); g = Win(); g.row(rows['L'])
+    ck('길게 누르기를 꺼 두었으면 L 의 안내가 달라짐', g.status == '왼쪽 Windows 키 + L의 원래 기능(화면 잠금)은 바꾸지 못합니다. 다른 키를 고르거나 길게 누르기를 켜 주세요.' and g.warn, (g.status, g.warn))
+    stop(); setini('vk14sc03A'); start(); g = Win(); g.row(rows['L']); g.row(rows['A'])
+    ck('Caps Lock 을 골랐으면 겹치는 단축키 안내가 없음', g.status == '' and not g.warn, (g.status, g.warn))
 
     # --- 켜는 방식에 따른 창
     start('/background')

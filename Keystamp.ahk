@@ -1,4 +1,4 @@
-; Keystamp 0.1.4 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
+; Keystamp 0.1.5 — 키마다 넣어 둔 내용을 두 가지 방법으로 써 넣는다. (MIT License, https://opensource.org/license/mit)
 ;  1) 고른 키를 누른 채, 내용을 넣어 둔 키를 누른다.
 ;  2) 글자를 치다 멈춘 뒤(IdleMs) 내용을 넣어 둔 키만 살짝 길게(HoldMs) 누른다. 짧게 치면 그 키의 평소 기능이다.
 ;
@@ -207,8 +207,16 @@ Texts := Map(
     "badKey", ["이 키는 고를 수 없습니다. 다른 키를 골라 주세요.", "This key cannot be chosen. Choose another key."],
     "holdRepeat", ["{1} 키를 누르고 있을 키로 쓰면, 길게 눌러 반복하는 원래 기능은 쓸 수 없습니다.",
         "With {1} as the key to hold, its usual press-and-hold repeat no longer works."],
-    "lock", ["Windows 키 + L은 윈도우가 화면 잠금에 쓰므로, L은 길게 누르기로만 써집니다.",
-        "Windows + L locks the screen, so L only works with long press."],
+    "willLose", ["저장하면 {1} + {2}의 원래 기능({3})이 사라지고 내용이 써집니다.",
+        "Once saved, {1} + {2} types your text. Its usual job ({3}) no longer works."],
+    "lost", ["{1} + {2}의 원래 기능({3}) 대신 내용이 써집니다.", "{1} + {2} types your text instead of its usual job ({3})."],
+    "fixed", ["{1} + {2}의 원래 기능({3})은 바꾸지 못합니다.", "{1} + {2} always does its usual job ({3}). This cannot be changed."],
+    "fixedLong", ["{1}에 넣은 내용은 길게 눌러서 써 주세요.", "Long-press {1} to type its text."],
+    "fixedNoLong", ["다른 키를 고르거나 길게 누르기를 켜 주세요.", "Choose another key, or turn on long press."],
+    "holdLost", ["{1}의 원래 단축키 대신 내용이 써집니다.", "Text replaces the shortcut on {1}."],
+    "holdFixed", ["{1}의 원래 기능은 못 바꾸니 길게 눌러 주세요.", "{1} cannot change: use long press."],
+    "holdFixedOff", ["{1}의 원래 기능은 바꾸지 못합니다.", "{1} cannot change."],
+    "more", [" 외 {1}개", " and {1} more"],
     "dropped", ["전에 고른 키는 이제 누르고 있을 키로 쓸 수 없어 풀었습니다. 다시 골라 주세요.",
         "The key chosen before can no longer be the key to hold. Please choose again."],
     "noItemKey", ["이 키에는 넣을 수 없습니다. 다른 키를 골라 주세요.", "This key cannot hold text. Choose another key."],
@@ -216,8 +224,10 @@ Texts := Map(
         "Ctrl, Shift, Alt and Windows keys cannot hold text. Choose another key."],
     "trigItem", ["누르고 있을 키에는 넣을 수 없습니다. 다른 키를 골라 주세요.", "The key to hold cannot hold text. Choose another key."],
     "exists", ["{1}에는 이미 넣어 둔 내용이 있습니다. 저장하면 바뀝니다.", "{1} already has text. Saving will replace it."],
+    "existsToo", ["이미 넣어 둔 내용은 저장하면 바뀝니다.", "Saving replaces the text it already has."],
     "repeatItem", ["{1} 키는 원래 길게 누르면 반복되는 키입니다. 내용을 넣으면 길게 누를 때 반복 대신 내용이 써집니다.",
         "{1} normally repeats while held. With text on it, a long press types the text instead."],
+    "repeatToo", ["길게 누를 때도 반복 대신 내용이 써집니다.", "A long press also types it instead of repeating."],
     "needKey", ["넣을 키를 먼저 골라 주세요.", "Choose a key first."],
     "trigSave", ["누르고 있을 키에는 넣을 수 없습니다.", "The key to hold cannot hold text."],
     "unread", ["저장된 내용을 읽지 못했습니다. 내용을 다시 넣어 주세요.", "The saved text could not be read. Please enter it again."],
@@ -704,8 +714,93 @@ LockKey(vk) => vk = 0x14 || vk = 0x15 || vk = 0x19 || vk = 0x90 || vk = 0x91
 
 KeyLabel() => KeyName(TrigVK, TrigSC)
 
-; Windows 키 + L 은 윈도우가 화면 잠금으로 먼저 가져가서 가로챌 수 없다. 그 조합이 되는 키(vk)인가.
-LockClash(vk) => vk = 0x4C && (TrigVK = 0x5B || TrigVK = 0x5C)
+; 고른 키와 이 키(vk)를 함께 누르면 원래 하는 일의 이름. 없으면 빈 글.
+; 이름은 마이크로소프트의 단축키 목록(support.microsoft.com 의 Keyboard shortcuts in Windows)을 따른다. 그 기능이 있는 PC에서만 되는 것
+; (Windows+J 의 리콜, Windows+Y 의 혼합 현실)과 돋보기가 켜져 있을 때만 되는 것은 넣지 않는다.
+UsualJob(vk) {
+    static new := VerCompare(A_OSVersion, "10.0.22000") >= 0     ; 윈도우 11
+    static win := Map("A", new ? ["빠른 설정", "Quick settings"] : ["알림 센터", "Action center"], "B", ["알림 영역 선택", "Notification area"],
+        "C", new ? ["Copilot", "Copilot"] : ["Cortana", "Cortana"], "D", ["바탕 화면 보기", "Show desktop"], "E", ["파일 탐색기", "File Explorer"],
+        "F", ["피드백 허브", "Feedback Hub"], "G", ["게임 바", "Game Bar"], "H", ["음성 받아쓰기", "Voice typing"], "I", ["설정", "Settings"],
+        "K", new ? ["캐스트", "Cast"] : ["연결", "Connect"], "L", ["화면 잠금", "Lock"], "M", ["모든 창 최소화", "Minimize all windows"],
+        "N", new ? ["알림 센터", "Notification center"] : 0, "O", ["화면 방향 잠금", "Lock orientation"], "P", ["화면 표시 모드", "Project"],
+        "Q", ["검색", "Search"], "R", ["실행", "Run"], "S", ["검색", "Search"], "T", ["작업 표시줄 앱 선택", "Taskbar apps"],
+        "U", ["접근성 설정", "Accessibility settings"], "V", ["클립보드 기록", "Clipboard history"],
+        "W", new ? ["위젯", "Widgets"] : ["Windows Ink 작업 영역", "Windows Ink Workspace"], "X", ["빠른 링크 메뉴", "Quick Link menu"],
+        "Z", new ? ["스냅 레이아웃", "Snap layouts"] : 0, 0x09, ["작업 보기", "Task view"], 0x20, ["입력 언어 전환", "Switch input language"],
+        0x25, ["창을 왼쪽에 맞추기", "Snap window left"], 0x26, ["창 최대화", "Maximize window"], 0x27, ["창을 오른쪽에 맞추기", "Snap window right"],
+        0x28, ["창 최소화", "Minimize window"], 0x24, ["다른 창 최소화", "Minimize other windows"], 0x2C, ["화면 캡처 저장", "Save a screenshot"],
+        0x13, ["시스템 정보", "System information"], 0xBC, ["바탕 화면 미리 보기", "Peek at desktop"], 0xBE, ["이모지 패널", "Emoji panel"],
+        0xBA, ["이모지 패널", "Emoji panel"], 0xBB, ["돋보기", "Magnifier"], 0x6B, ["돋보기", "Magnifier"])
+    static ctrl := Map("A", ["모두 선택", "Select all"], "C", ["복사", "Copy"], "F", ["찾기", "Find"], "N", ["새 창", "New window"], "O", ["열기", "Open"],
+        "P", ["인쇄", "Print"], "R", ["새로 고침", "Refresh"], "S", ["저장", "Save"], "T", ["새 탭", "New tab"], "V", ["붙여넣기", "Paste"],
+        "W", ["탭 닫기", "Close tab"], "X", ["잘라내기", "Cut"], "Y", ["다시 실행", "Redo"], "Z", ["실행 취소", "Undo"], 0x09, ["다음 탭", "Next tab"],
+        "B", ["굵게", "Bold"], "I", ["기울임꼴", "Italic"], "U", ["밑줄", "Underline"], 0x73, ["탭 닫기", "Close tab"], 0xBB, ["확대", "Zoom in"], 0xBD, ["축소", "Zoom out"],
+        0x25, ["단어 단위로 이동", "Move by word"], 0x27, ["단어 단위로 이동", "Move by word"], 0x26, ["문단 단위로 이동", "Move by paragraph"], 0x28, ["문단 단위로 이동", "Move by paragraph"],
+        0x24, ["맨 처음으로 이동", "Go to the start"], 0x23, ["맨 끝으로 이동", "Go to the end"], 0x08, ["단어 지우기", "Delete a word"], 0x2E, ["단어 지우기", "Delete a word"])
+    static alt := Map(0x09, ["창 전환", "Switch windows"], 0x73, ["창 닫기", "Close window"], 0x20, ["창 메뉴", "Window menu"], 0x0D, ["속성", "Properties"],
+        0x25, ["뒤로", "Back"], 0x27, ["앞으로", "Forward"])        ; Alt+Print Screen 은 넣지 않는다. Alt 를 누르고 있으면 그 키가 다른 위치 번호로 와서 원래대로 된다
+    static pick := ["글자 선택", "Select text"]
+    static shift := Map(0x09, ["이전 칸으로 이동", "Previous field"], 0x0D, ["줄 바꿈", "Line break"], 0x79, ["바로 가기 메뉴", "Context menu"], 0x2E, ["완전히 삭제", "Delete permanently"],
+        0x25, pick, 0x26, pick, 0x27, pick, 0x28, pick, 0x24, pick, 0x23, pick, 0x21, pick, 0x22, pick)
+    letter := vk >= 0x41 && vk <= 0x5A, digit := vk >= 0x30 && vk <= 0x39
+    key := letter ? Chr(vk) : vk, job := 0
+    switch TrigVK {
+        case 0x5B, 0x5C: job := digit ? ["작업 표시줄 앱 열기", "Open a taskbar app"] : win.Get(key, 0)
+        case 0xA2, 0xA3: job := ctrl.Get(key, 0)
+        case 0xA5: job := HasAltGr() ? AltGrJob(vk) : alt.Get(key, 0)
+        case 0xA4: job := alt.Get(key, 0)
+        case 0xA0, 0xA1: job := letter ? ["대문자", "Capital letter"] : digit || (vk >= 0xBA && vk <= 0xDF) || vk = 0xE2 ? ["기호", "Symbol"] : shift.Get(key, 0)
+    }
+    return job ? job[Lang = "ko" ? 1 : 2] : ""
+}
+
+; 지금 자판에서 AltGr 과 이 키로 치는 글자. 없으면 0
+AltGrJob(vk) {
+    layout := ActiveLayout()
+    loop 0x161 {
+        ch := A_Index = 1 ? 0x20AC : 0x1E + A_Index     ; HasAltGr 이 보는 글자들
+        key := DllCall("VkKeyScanExW", "UShort", ch, "Ptr", layout, "Short")
+        if key != -1 && (key & 0xFF) = vk && (key >> 8) = 6     ; Shift 까지 눌러야 하는 대문자는 빼고
+            return ["글자 " Chr(ch), "character " Chr(ch)]
+    }
+    return 0
+}
+
+; 그 일을 우리가 바꾸지 못하는가. Windows+L(화면 잠금)은 윈도우가 먼저 가져가고, Windows+G(게임 바)는 우리가 키를 막아도 게임 바가 열린다.
+; 게임 바가 입력을 가져가면 내용이 써지지 않는다 (12-30 에 확인). 게임 바가 없는 PC 에서는 써지므로 가로채는 것은 그대로 둔다.
+JobStays(vk) => (TrigVK = 0x5B || TrigVK = 0x5C) && (vk = 0x4C || vk = 0x47)
+
+; 고른 키와 겹치는 것을 알리는 글. 겹치지 않으면 빈 글. saved: 이미 넣어 둔 키인가
+ClashText(item, saved) {
+    if (job := UsualJob(item.vk)) = ""
+        return ""
+    if JobStays(item.vk)
+        return T("fixed", KeyLabel(), item.key, job) " " (LongPress ? T("fixedLong", item.key) : T("fixedNoLong"))
+    return T(saved ? "lost" : "willLose", KeyLabel(), item.key, job)
+}
+
+; 넣어 둔 키 가운데 누르고 있을 키와 겹치는 것들을 알리는 글. 없으면 빈 글. 두 줄에 들어가게 짧게 적는다.
+HoldClash() {
+    lost := [], stays := []
+    for sc, item in Items
+        if UsualJob(item.vk) != ""
+            (JobStays(item.vk) ? stays : lost).Push(item.key)
+    return Trim((lost.Length ? T("holdLost", KeyList(lost, stays.Length > 1 ? 8 : stays.Length ? 11 : 22)) : "") " " HoldStays(stays))
+}
+
+HoldStays(stays) => stays.Length ? T(LongPress ? "holdFixed" : "holdFixedOff", KeyList(stays, 14)) : ""
+
+; 키 이름을 wide 글자까지 적고 나머지는 수만 적는다. 하나는 길어도 적는다.
+KeyList(keys, wide) {
+    text := "", n := 0
+    for key in keys {
+        if n && StrLen(text ", " key) > wide
+            break
+        text .= (n ? ", " : "") key, n++
+    }
+    return text (keys.Length > n ? T("more", keys.Length - n) : "")
+}
 
 ; 설정 창에 보여 주는 쓰는 방법 한 줄
 Hint() {
@@ -1423,19 +1518,19 @@ BuildEntry() {
     pick := Entry.AddButton("x+10 yp w110 h30", T("pick"))
     pick.OnEvent("Click", PickKey)
     Entry.SetFont("s9 c767676 w400")
-    note := Entry.AddText("xs w340 h34 y+6", T(KeyDropped ? "dropped" : "fn"))
+    note := Entry.AddText("xs w340 h34 y+6 +0x80", T(KeyDropped ? "dropped" : "fn"))
     Entry.SetFont("s10 c1A1A1A w600")
-    Entry.AddText("xs w340 y+14", T("itemsTitle"))
+    Entry.AddText("xs w340 y+12", T("itemsTitle"))
     Entry.SetFont("s9 c767676 w400")
     tip := Entry.AddText("xs w340 h34 y+2", Hint())
     Entry.SetFont("s10 c1A1A1A w400")
     list := Entry.AddListView("xs w340 r4 y+6 -Multi NoSortHdr", [T("colKey"), T("colName")])
     list.ModifyCol(1, 100), list.ModifyCol(2, 218)
-    list.OnEvent("ItemSelect", (lv, row, on) => on && row <= rows.Length && Choose(rows[row]))
+    list.OnEvent("ItemSelect", (lv, row, on) => on && row <= rows.Length && (Choose(rows[row]), ShowClash()))
     Entry.SetFont("s9 c767676 w400")
-    Entry.AddText("xs w340 y+12", T("itemKey"))
+    Entry.AddText("xs w340 y+10", T("itemKey"))
     Entry.SetFont("s11 c1A1A1A w400")
-    curText := Entry.AddText("xs w220 h30 y+4 +0x200", T("none"))
+    curText := Entry.AddText("xs w220 h30 y+4 +0x280", T("none"))
     Entry.SetFont("s10 w400")
     itemBtn := Entry.AddButton("x+10 yp w110 h30", T("pick"))
     itemBtn.OnEvent("Click", PickItem)
@@ -1445,11 +1540,11 @@ BuildEntry() {
     nameBox := Entry.AddEdit("xs w340 y+4")
     SendMessage 0x1501, 1, StrPtr(T("namePh")), nameBox
     Entry.SetFont("s9 c767676 w400")
-    Entry.AddText("xs w340 y+10", T("text"))
+    Entry.AddText("xs w340 y+8", T("text"))
     Entry.SetFont("s11 c1A1A1A w400")
     box := Entry.AddEdit("xs w340 y+4")
     Entry.SetFont("s10 w400")
-    Entry.AddButton("xs w225 h36 y+16 Default", T("save")).OnEvent("Click", Save)
+    Entry.AddButton("xs w225 h36 y+12 Default", T("save")).OnEvent("Click", Save)
     del := Entry.AddButton("x+10 yp w105 h36 Disabled", T("delete"))
     del.OnEvent("Click", Remove)
 
@@ -1500,17 +1595,58 @@ BuildEntry() {
     Entry.AddText("xs w340 y+10", T("noteAdmin"))
     Entry.AddText("xs w340 y+6", T("noteAccount"))
 
+    tabs.UseTab(1)
+    note.GetPos(&nx, &ny, &nw)
+    noteIcon := WarnIcon(nx, ny)
     tabs.UseTab()
     tabs.GetPos(&tx, &ty, &tw, &th)
-    status := Entry.AddText("x" tx " y" ty + th + 8 " w" tw " h34", "")
+    statusIcon := WarnIcon(tx, ty + th + 8)
+    status := Entry.AddText("x" tx " y" ty + th + 8 " w" tw " h52 +0x80", "")       ; 0x80: 글에 든 & 를 밑줄 표시로 바꾸지 않는다
     ; 창을 닫으면 치다 만 내용을 창에 남기지 않는다 (내리기만 하면 그대로 둔다)
-    Entry.OnEvent("Close", (*) => (Reset(), Say("")))
-    Entry.OnEvent("Escape", (g) => (Reset(), Say(""), g.Hide()))
+    Entry.OnEvent("Close", (*) => Closed())
+    Entry.OnEvent("Escape", (g) => (Closed(), g.Hide()))
     Fill()
     ShowEx()
     Api := Map("unread", Unread, "refresh", Refresh, "auto", () => auto.Value := AutoStartOn())
 
-    Say(msg) => status.Text := msg
+    Say(msg, warn := false) => Put(status, statusIcon, tx, tw, msg, warn)
+
+    ; 글 앞에 놓을 주의 그림(윈도우의 것)을 만든다. 처음에는 숨겨 둔다.
+    WarnIcon(x, y) {
+        size := Round(16 * A_ScreenDPI / 96)
+        DllCall("comctl32\LoadIconWithScaleDown", "Ptr", 0, "Ptr", 32515, "Int", size, "Int", size, "Ptr*", &icon := 0)     ; IDI_WARNING
+        pic := Entry.AddPicture("x" x " y" y " w16 h16 Hidden", icon ? "HICON:" icon : "")
+        pic.Warn := false              ; 지금 주의하라는 글이 적혀 있는가 (다른 탭을 보고 있으면 Visible 로는 알 수 없다)
+        return pic
+    }
+
+    ; 글을 적는다. warn 이면 앞에 주의 그림을 보이고 글을 그만큼 옮긴다. x, w 는 그림이 없을 때 글의 자리와 너비.
+    Put(text, icon, x, w, msg, warn) {
+        gap := warn ? 22 : 0
+        icon.Visible := icon.Warn := warn
+        text.Move(x + gap, , w - gap)
+        text.Text := msg
+    }
+
+    ; 지금 고른 키가 누르고 있을 키와 겹치면 알린다. 겹치지 않으면 앞서 고른 키의 것만 지운다.
+    ShowClash() {
+        msg := cur ? ClashText(cur, !!Saved()) : ""
+        if msg != "" || statusIcon.Warn
+            Say(msg, msg != "")
+    }
+
+    ; 누르고 있을 키의 안내가 겹치는 키들을 알리고 있으면 지금 상태로 고친다. 이제 겹치는 것이 없으면 원래 안내로 되돌린다.
+    NoteAgain() {
+        if noteIcon.Warn
+            msg := HoldClash(), Put(note, noteIcon, nx, nw, msg != "" ? msg : T("fn"), msg != "")
+    }
+
+    Closed() {
+        Reset(), Say("")
+        if noteIcon.Warn
+            Put(note, noteIcon, nx, nw, T("fn"), false)
+    }
+
     Saved() => cur ? Items.Get(cur.sc, 0) : 0    ; 고른 키에 이미 넣어 둔 것
 
     ; 누르고 있을 키와 쓰는 방법 한 줄을 지금 상태로 고친다
@@ -1583,7 +1719,9 @@ BuildEntry() {
         Items[item.sc] := item
         Watch(item.sc)
         Reset()
-        Say(T("saved", item.key) (LockClash(item.vk) ? " " T("lock") : ""))
+        NoteAgain()
+        stays := JobStays(item.vk)
+        Say(T("saved", item.key) (stays ? " " ClashText(item, true) : ""), stays)
     }
 
     Remove(*) {
@@ -1600,6 +1738,7 @@ BuildEntry() {
         Items.Delete(item.sc)
         Watch(item.sc, false)
         Reset()
+        NoteAgain()
         Say(T("deleted", item.key))
     }
 
@@ -1681,24 +1820,27 @@ BuildEntry() {
     PickKey(*) {
         if capturing
             return
-        note.Text := T("pickHold")
+        again := noteIcon.Warn         ; 고르기를 그만두면 겹치는 키들의 안내를 되돌린다
+        Put(note, noteIcon, nx, nw, T("pickHold"), false)
         got := Capture(pick)
-        msg := T("fn")
-        if !IsObject(got)
+        msg := T("fn"), warn := false
+        if got = "quit" && again && (overlap := HoldClash()) != ""
+            msg := overlap, warn := true
+        else if !IsObject(got)
             msg := got = "none" ? T("noSignal") " " T("fn") : got = "combo" ? T("oneKey") : T("fn")
         else if (msg := TriggerProblem(got[1], got[2])) = "" {
             if !SetTrigger(Format("vk{:02X}sc{:03X}", got[1], got[2]))
                 msg := T("badKey")
             else {
                 msg := Repeats(got[1]) ? T("holdRepeat", KeyLabel()) : T("fn")
-                for sc, item in Items
-                    if LockClash(item.vk)
-                        msg := T("lock")
+                if (overlap := HoldClash()) != ""
+                    msg := overlap, warn := true
             }
         }
         try {
-            note.Text := msg
+            Put(note, noteIcon, nx, nw, msg, warn)
             Refresh()
+            ShowClash()                ; 넣을 키를 골라 둔 채, 또는 방금 저장한 키의 안내가 남아 있을 때 누르고 있을 키를 바꿨다
         }
     }
 
@@ -1710,21 +1852,31 @@ BuildEntry() {
         Say(T("pickItem"))
         got := Capture(itemBtn)
         try {
+            if got = "quit"            ; 그만두면 앞서 골라 둔 키가 그대로 남는다. 그 키의 안내를 다시 보인다
+                return (Say(""), ShowClash())
             if !IsObject(got)
-                return Say(got = "none" ? T("noSignal") " " T("fn") : got = "combo" ? T("oneKey") : "")
+                return got = "none" ? Failed(T("noSignal") " " T("fn"), T("noSignal")) : Failed(T("oneKey"))
             vk := got[1], sc := got[2]
             if !sc
-                return Say(T("noItemKey"))
+                return Failed(T("noItemKey"))
             if IsModifier(vk)
-                return Say(T("modItem"))
+                return Failed(T("modItem"), T("noItemKey"))
             if Format("SC{:03X}", sc) = TrigHot
-                return Say(T("trigItem"))
+                return Failed(T("trigItem"))
             had := Items.Get(Format("SC{:03X}", sc), 0)
             ; 이미 넣어 둔 키는 저장된 것을 그대로 고른다. 다만 그 자리가 메뉴 키였다가 아니게 되었거나 그 반대이면
             ; (다른 프로그램이 키를 바꿔 보내기 시작했거나 그만두었을 때) 지금 온 키 번호로 고쳐서, 저장하면 그 키에 맞게 다뤄지게 한다
             Choose(had && (had.vk = 0x5D) = (vk = 0x5D) ? had : NewItem(vk, sc, had ? had.name : ""))
-            Say(had ? T("exists", had.key) : LongPress && Repeats(vk) ? T("repeatItem", cur.key) : "")
+            overlap := ClashText(cur, !!had)
+            msg := had ? (overlap = "" ? T("exists", had.key) : T("existsToo")) : LongPress && Repeats(vk) ? (overlap = "" ? T("repeatItem", cur.key) : T("repeatToo")) : ""
+            Say(Trim(overlap "`n" msg, "`n"), overlap != "")
             nameBox.Focus()
+        }
+
+        ; 고르지 못한 까닭을 알린다. 앞서 골라 둔 키가 남아 있고 겹치면 그 안내도 함께 보인다 (그때는 세 줄에 들어가게 짧은 글로).
+        Failed(why, short := why) {
+            overlap := cur ? ClashText(cur, !!Saved()) : ""
+            Say(overlap = "" ? why : short "`n" overlap, overlap != "")
         }
     }
 
@@ -1735,7 +1887,15 @@ BuildEntry() {
         SetConf("LongPress", LongPress ? "1" : "0")
         time.Enabled := LongPress
         Refresh()
-        Say(T(LongPress ? "longOn" : "longOff"))
+        NoteAgain()
+        ; 골라 둔 키가 겹치면 그 안내를 그대로 보인다. 아니면, 끌 때 길게 눌러야만 쓸 수 있는 키(L, G)가 어떻게 되는지 알린다
+        more := cur ? ClashText(cur, !!Saved()) : "", stays := []
+        for sc, item in Items
+            if JobStays(item.vk)
+                stays.Push(item.key)
+        if more = "" && !LongPress
+            more := HoldStays(stays)
+        Say(Trim(T(LongPress ? "longOn" : "longOff") " " more), more != "")
     }
 
     SetTime(*) {

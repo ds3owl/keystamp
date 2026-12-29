@@ -13,6 +13,7 @@
 - Storage: %LOCALAPPDATA%\Keystamp, one file for each key, encrypted with Windows DPAPI for the Windows account. The files cannot be read on another PC or after Windows is reinstalled. The Microsoft Store version keeps the same files in its own app data folder under %LOCALAPPDATA%\Packages.
 - The text is typed as keystrokes. The clipboard is not used. The text for a key is one line.
 - It is a convenience tool, not a password manager: anyone who can use the unlocked Windows session can make it type the saved text.
+- If the key to hold plus the chosen key is already a common shortcut (for example Windows + S for Search), the settings window warns that the text replaces it. Windows + L (lock) and, where the Game Bar is installed, Windows + G cannot be replaced. Text on L or G then works with long press.
 - Limits: it cannot type into programs that run as administrator.
 - Languages: English and Korean (follows the Windows display language). Keys are matched by position, so the same keys work in every input language.
 - Uninstall: Windows Settings > Apps > Installed apps > Keystamp. Saved text stays in %LOCALAPPDATA%\Keystamp until that folder is deleted. Uninstalling the Microsoft Store version removes its saved text together with the app.

@@ -36,6 +36,7 @@ Keystamp is also in the [Microsoft Store](https://apps.microsoft.com/detail/9PP8
    - Letter, number and symbol keys and Space cannot be chosen.
    - The Fn key cannot be chosen. Fn is handled inside the keyboard and Windows never sees it.
 2. Click the second **Choose key** and press the key that will hold your text. Give it a name, type the text and click **Save**.
+   - If the two keys together are already a common shortcut, a warning says what your text replaces. For example, with the left Windows key as the key to hold, text on S replaces Search.
 
 Keystamp stays in the tray. Click the tray icon to open the settings window again. Closing the window does not exit Keystamp. To exit, choose **Exit** in the tray menu.
 
@@ -67,7 +68,7 @@ Keystamp is a convenience tool, not a password manager. Anyone who can use your 
 ## Limits
 
 - Keystamp cannot type into programs that run as administrator. Windows blocks this.
-- If a Windows key is the key to hold, Windows + L still locks the screen. Text on L then works with long press only.
+- If a Windows key is the key to hold, Windows + L still locks the screen, and Windows + G still opens the Game Bar if it is installed. Long-press L or G to type the text on it.
 - The text for a key is one line.
 - The text is typed as keystrokes into the window that has the focus.
 

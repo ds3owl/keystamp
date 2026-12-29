@@ -14,6 +14,9 @@ NOSIG = '키 신호를 받지 못했습니다. ' + FN
 TEXTKEY = '글자, 숫자, 기호 키와 스페이스는 누르고 있을 키로 고를 수 없습니다. 다른 키를 골라 주세요.'
 # 키 번호와 위치 번호 (실제 자판의 값. 키를 보내는 것이 아니라 알려 주기만 한다)
 CAPS, ESC, ENTER, BACK, LSHIFT, LCTRL, RALT = (0x14, 0x3A), (0x1B, 0x01), (0x0D, 0x1C), (0x08, 0x0E), (0xA0, 0x2A), (0xA2, 0x1D), (0xA5, 0x138)
+LOST, LONG = 'A의 원래 단축키 대신 내용이 써집니다.', ' G의 원래 기능은 못 바꾸니 길게 눌러 주세요.'
+LWIN, KS, KG, KJ = (0x5B, 0x15B), (0x53, 0x1F), (0x47, 0x22), (0x4A, 0x24)
+STAYS = '왼쪽 Windows 키 + %s의 원래 기능(%s)은 바꾸지 못합니다. %s에 넣은 내용은 길게 눌러서 써 주세요.'
 KA, KL, K1, SEMI, SPACE, NUM1, F9, F12, MUTE = (0x41, 0x1E), (0x4C, 0x26), (0x31, 0x02), (0xBA, 0x27), (0x20, 0x39), (0x61, 0x4F), (0x78, 0x43), (0x7B, 0x58), (0xAD, 0)
 out = open(outp, 'w', encoding='utf-8')
 u = C.WinDLL('user32', use_last_error=True)
@@ -34,6 +37,10 @@ def ck(n, ok, got=''):
 
 def wtext(h):
     b = C.create_unicode_buffer(600); u.SendMessageW(W.HWND(h), 0x0D, 600, C.cast(b, C.c_void_p)); return b.value
+
+
+def settext(h, x):
+    u.SendMessageW(W.HWND(h), 0x0C, 0, C.cast(C.create_unicode_buffer(x), C.c_void_p))
 
 
 def cls(h):
@@ -69,6 +76,17 @@ def ini(k):
     return None
 
 
+APP = 'Keystamp'
+
+
+def answer(yes):
+    d = 0; lim = time.time() + 3
+    while not d and time.time() < lim:
+        time.sleep(.1); d = u.FindWindowW('#32770', APP)
+    if d: u.PostMessageW(W.HWND(d), 0x111, 6 if yes else 7, None); time.sleep(.6)
+    return bool(d)
+
+
 class Win:
     def __init__(s, w):
         s.w = w; k = []
@@ -79,6 +97,7 @@ class Win:
         s.pickh, s.picki = [h for c, h, t in k if c == 'Button' and t == PICK][:2]
     key = property(lambda s: wtext(s.st[1])); note = property(lambda s: wtext(s.st[2])); cur = property(lambda s: wtext(s.st[6]))
     status = property(lambda s: wtext(s.st[-1]))
+    warns = property(lambda s: tuple(bool(u.IsWindowVisible(W.HWND(s.st[i]))) for i in (-3, -2)))     # 주의 그림: 누르고 있을 키의 안내 앞, 상태 줄 앞
 
     def click(s, h, wait=.4):
         u.PostMessageW(W.HWND(h), 0xF5, 0, None); time.sleep(wait)
@@ -257,6 +276,46 @@ try:
     ck('잠시 꺼 둔 동안 키를 골라도 꺼 둔 상태가 유지됨', ok and g.cur == 'L' and (g.state() or [''])[0] == '1', (ok, g.cur, g.state()))
     g.cmd(5)
     ck('다시 켜면 단축키가 켜짐', (g.state() or [''])[0] == '0', g.state())
+
+    # --- 누르고 있을 키와 함께 눌러 쓰던 원래 단축키와 겹칠 때의 안내
+    ck('겹치는 것이 없는 동안에는 주의 그림이 없음', g.warns == (False, False), g.warns)
+    ok = g.pick(g.pickh, *press(LWIN))
+    ck('Windows 키로 바꾸면 넣어 둔 키 가운데 겹치는 것을 알림 (F9 는 겹치지 않음)', ok and g.note == LOST and g.warns[0], (ok, g.note, g.warns))
+    ck('저장하기 전에 골라 둔 키(L)도 그때 알림', g.cur == 'L' and g.status == STAYS % ('L', '화면 잠금', 'L') and g.warns[1], (g.cur, g.status, g.warns))
+    ok = g.pick(g.picki, *press(KS))
+    ck('단축키가 있는 키를 고르면 저장하기 전에 사라질 기능을 알림', ok and g.status == '저장하면 왼쪽 Windows 키 + S의 원래 기능(검색)이 사라지고 내용이 써집니다.' and g.warns[1], (ok, g.status, g.warns))
+    ok = g.pick(g.picki, *press(KG))
+    ck('G 는 게임 바를 바꾸지 못한다고 알림', ok and g.status == STAYS % ('G', '게임 바', 'G') and g.warns[1], (ok, g.status, g.warns))
+    ok = g.pick(g.picki, *press(KJ))
+    ck('겹치지 않는 키(J)를 고르면 안내와 주의 그림이 사라짐', ok and g.cur == 'J' and g.status == '' and not g.warns[1], (ok, g.status, g.warns))
+    ok = g.pick(g.picki, *press(SPACE))
+    ck('겹치면서 길게 누르면 반복되는 키는 둘 다 알림', ok and g.status.replace('\r', '') == '저장하면 왼쪽 Windows 키 + 스페이스의 원래 기능(입력 언어 전환)이 사라지고 내용이 써집니다.\n'
+       '길게 누를 때도 반복 대신 내용이 써집니다.' and g.warns[1], (ok, g.status, g.warns))
+    ok = g.pick(g.picki, *press(KG))
+    settext(g.ed[1], 'fake-G'); g.click(g.bt['저장'])
+    ck('저장하면 누르고 있을 키의 안내에도 그 키가 더해짐', g.note == LOST + LONG and g.warns[0], (g.note, g.warns))
+    ck('G 에 저장할 수 있고, 바꾸지 못한다는 안내가 남음', ok and g.status == 'G에 저장했습니다. ' + STAYS % ('G', '게임 바', 'G') and g.warns[1] and os.path.exists(os.path.join(D, 'vk47sc022.dat')), (ok, g.status, g.warns))
+    ok = g.pick(g.pickh, *press(CAPS))
+    ck('Caps Lock 으로 바꾸면 방금 저장한 키의 안내까지 모두 사라짐', ok and g.note == FN and g.status == '' and g.warns == (False, False), (ok, g.note, g.status, g.warns))
+    ok = g.pick(g.pickh, *press(LWIN))
+    ck('다시 Windows 키로 바꾸면 바꾸지 못하는 것도 알림', ok and g.note == LOST + LONG and g.warns[0], (ok, g.note, g.warns))
+    ok = g.pick(g.pickh, *press(ESC))
+    ck('누르고 있을 키 고르기를 그만두면 안내가 그대로 남음', ok and g.note == LOST + LONG and g.warns[0], (ok, g.note, g.warns))
+    ok = g.pick(g.picki, *press(KS)) and g.pick(g.picki, *press(ESC))
+    ck('넣을 키 고르기를 그만두면 앞서 고른 키의 안내가 다시 보임', ok and g.cur == 'S' and g.status == '저장하면 왼쪽 Windows 키 + S의 원래 기능(검색)이 사라지고 내용이 써집니다.' and g.warns[1], (ok, g.cur, g.status, g.warns))
+    WILL = '저장하면 왼쪽 Windows 키 + S의 원래 기능(검색)이 사라지고 내용이 써집니다.'
+    ok = g.pick(g.picki, ('d', KA), ('d', KJ))
+    ck('두 키를 함께 눌러 그만두어도 골라 둔 키의 안내가 남음', ok and g.cur == 'S' and g.status.replace('\r', '') == ONE + '\n' + WILL and g.warns[1], (ok, g.cur, g.status, g.warns))
+    ok = g.pick(g.picki, *press(LSHIFT))
+    ck('넣을 수 없는 키를 눌러도 골라 둔 키의 안내가 남음', ok and g.cur == 'S' and g.status.replace('\r', '') == '이 키에는 넣을 수 없습니다. 다른 키를 골라 주세요.\n' + WILL and g.warns[1], (ok, g.cur, g.status, g.warns))
+    ok = g.pick(g.picki, *press(KA))
+    ck('이미 넣어 둔 키이면 겹친다는 것과 바뀐다는 것을 함께 알림', ok and g.status.replace('\r', '').endswith(' 대신 내용이 써집니다.\n이미 넣어 둔 내용은 저장하면 바뀝니다.') and g.warns[1], (ok, g.status, g.warns))
+    ok = g.pick(g.picki, *press(KG)); g.click(g.bt['지우기'], .3); ok = ok and answer(True)
+    ck('G 를 지우면 누르고 있을 키의 안내에서도 빠짐', ok and g.status == 'G에 넣은 내용을 지웠습니다.' and g.note == LOST and g.warns == (True, False), (ok, g.status, g.note, g.warns))
+    ok = g.pick(g.pickh, *press(LCTRL)) and g.pick(g.picki, *press(KS))
+    ck('Ctrl 을 고르면 Ctrl 단축키를 알림', ok and g.note == LOST and g.status == '저장하면 왼쪽 Ctrl + S의 원래 기능(저장)이 사라지고 내용이 써집니다.', (ok, g.note, g.status))
+    u.PostMessageW(W.HWND(g.w), 0x10, 0, None); time.sleep(.5)
+    ck('창을 닫으면 안내를 남기지 않음', g.note == FN and g.status == '' and pr.poll() is None, (g.note, g.status))
     e = [x for x in read(LOG) if x.startswith('ERROR')]
     ck('오류 없음', not e and not errors() and pr.poll() is None, (e, errors()))
 except Exception:
